@@ -1,5 +1,16 @@
 #include <memory.h>
-#include "lf_file.h"
+#include "fs_file.h"
+#include "fs_internal.h"
+
+void* CLFile::operator new(fs_size_t Size)
+{
+	return FS_Malloc( Size, LF_ALLOC_REASON_FILE, "FS", __FILE__, __LINE__);
+}
+
+void CLFile::operator delete(void* pData)
+{
+	FS_Free(pData, LF_ALLOC_REASON_FILE);
+}
 
 CLFile::CLFile()
 {
@@ -11,11 +22,11 @@ CLFile::~CLFile()
 
 }
 
-lf_dword CLFile::Read(lf_void* pOutBuffer, lf_dword nSize)
+fs_dword CLFile::Read(void* pOutBuffer, fs_dword nSize)
 {
-	if(!LF_CHECK_FLAG(m_nAccess, LF_ACCESS_READ))
+	if(!FS_CheckFlag(m_nAccess, LF_ACCESS_READ))
 	{
-		LF_ErrPrintW(
+		FS_ErrPrintW(
 			L"File Read Error: \"%s\" doesn't have read permission.", 
 			ERR_LEVEL_ERROR, 
 			m_szPathW);
@@ -31,7 +42,7 @@ lf_dword CLFile::Read(lf_void* pOutBuffer, lf_dword nSize)
 	//which it shouldn't, then we can't read anything.	
 	if(m_nFilePointer>m_nSize)
 	{
-		LF_ErrPrintW(
+		FS_ErrPrintW(
 			L"File Read Error: Imposible situation the file pointer has gone pas the end of the file.",
 			ERR_LEVEL_ERROR);
 			
@@ -48,34 +59,34 @@ lf_dword CLFile::Read(lf_void* pOutBuffer, lf_dword nSize)
 	//There are two types of read, either a disk read or
 	//a memory read, the memory read is performed if the
 	//access mode is LF_ACCESS_MEMORY.
-	if(LF_CHECK_FLAG(m_nAccess, LF_ACCESS_MEMORY))
+	if(FS_CheckFlag(m_nAccess, LF_ACCESS_MEMORY))
 	{
 		//Doing a memory read...
-		LF_ErrPrint("Performing memory read...", ERR_LEVEL_SUPERDETAIL);
-		memcpy(pOutBuffer, (lf_pvoid)((lf_uint)m_pData+m_nFilePointer), nSize);
+		FS_ErrPrintA("Performing memory read...", ERR_LEVEL_SUPERDETAIL);
+		memcpy(pOutBuffer, (void*)((fs_size_t)m_pData+m_nFilePointer), nSize);
 		m_nFilePointer+=nSize;
 	}
 	else
 	{
 		//Doing a disk read...
-		LF_ErrPrint("Performing disk read...", ERR_LEVEL_SUPERDETAIL);
-		BDIO_Seek(m_BaseFile, m_nBaseFileBegin+m_nFilePointer, BDIO_SEEK_BEGIN);
+		FS_ErrPrintA("Performing disk read...", ERR_LEVEL_SUPERDETAIL);
+		BDIO_Seek(m_BaseFile, m_nBaseFileBegin+m_nFilePointer, LF_SEEK_BEGIN);
 		nSize=BDIO_Read(m_BaseFile, nSize, pOutBuffer);
 		m_nFilePointer+=nSize;
 	}
 	
 	//If we've reached the end of the file, set the EOF flag.
 	m_bEOF=m_nFilePointer>=m_nSize;
-	//LF_ErrPrintW(L"Read %d bytes.", ERR_LEVEL_ERROR, nSize);
+	//FS_ErrPrintW(L"Read %d bytes.", ERR_LEVEL_ERROR, nSize);
 	return nSize;
 }
 
-lf_dword CLFile::Write(lf_void* pInBuffer, lf_dword nSize)
+fs_dword CLFile::Write(const void* pInBuffer, fs_dword nSize)
 {	
-	if(!LF_CHECK_FLAG(m_nAccess, LF_ACCESS_WRITE) 
-		|| LF_CHECK_FLAG(m_nAccess, LF_ACCESS_MEMORY))
+	if(!FS_CheckFlag(m_nAccess, LF_ACCESS_WRITE) 
+		|| FS_CheckFlag(m_nAccess, LF_ACCESS_MEMORY))
 	{
-		LF_ErrPrintW(
+		FS_ErrPrintW(
 			L"File Write Error: \"%s\" doesn't have write permission.", 
 			ERR_LEVEL_ERROR, 
 			m_szPathW);
@@ -83,7 +94,7 @@ lf_dword CLFile::Write(lf_void* pInBuffer, lf_dword nSize)
 		return 0;
 	}
 	//Seek to the file pointer of the file.
-	BDIO_Seek(m_BaseFile, m_nBaseFileBegin+m_nFilePointer, BDIO_SEEK_BEGIN);
+	BDIO_Seek(m_BaseFile, m_nBaseFileBegin+m_nFilePointer, LF_SEEK_BEGIN);
 	nSize=BDIO_Write(m_BaseFile, nSize, pInBuffer);
 	m_nFilePointer+=nSize;
 	//Update the size of the file.
@@ -99,11 +110,11 @@ lf_dword CLFile::Write(lf_void* pInBuffer, lf_dword nSize)
 	m_bEOF=m_nFilePointer>=m_nSize;
 	return nSize;
 }
-lf_dword CLFile::Tell()
+fs_dword CLFile::Tell()
 {
 	return m_nFilePointer;
 }
-lf_dword CLFile::Seek(LF_SEEK_TYPE nMode, lf_long nOffset)
+fs_dword CLFile::Seek(LF_SEEK_TYPE nMode, fs_long nOffset)
 {
 	switch(nMode)
 	{
@@ -126,24 +137,24 @@ lf_dword CLFile::Seek(LF_SEEK_TYPE nMode, lf_long nOffset)
 		m_nFilePointer=nOffset>=0?m_nSize:0;
 	}
 	
-	LF_ErrPrint("Seeked to %d out of %d", ERR_LEVEL_SUPERDETAIL, m_nFilePointer, m_nSize);
+	FS_ErrPrintA("Seeked to %d out of %d", ERR_LEVEL_SUPERDETAIL, m_nFilePointer, m_nSize);
 	//Set the EOF flag if necessary.
 	m_bEOF=m_nFilePointer>=m_nSize;
 	return m_nFilePointer;
 }
-lf_dword CLFile::GetSize()
+fs_dword CLFile::GetSize()
 {
 	return m_nSize;
 }
-const lf_pvoid CLFile::GetMemPointer()
+const void* CLFile::GetMemPointer()
 {
-	if(LF_CHECK_FLAG(m_nAccess, LF_ACCESS_MEMORY))
+	if(FS_CheckFlag(m_nAccess, LF_ACCESS_MEMORY))
 		return m_pData;
 	else
-		return LF_NULL;
+		return FS_NULL;
 }
 
-lf_bool CLFile::IsEOF()
+fs_bool CLFile::IsEOF()
 {
 	return m_bEOF;
 }

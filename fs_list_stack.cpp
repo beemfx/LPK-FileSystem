@@ -1,17 +1,17 @@
 //See header file for instructions.
-#include "lf_list_stack.h"
+#include "fs_list_stack.h"
 
 //We keep track of a ID identifier which
 //is assigned to each list, that way we can
 //distinguish lists, so that we can identify
 //to what list a node belongs.
-lf_dword CLfListStack::s_nNextID=811983;  
+fs_dword CLfListStack::s_nNextID=811983;  
 
 
 CLfListStack::CLfListStack():
 	m_nID(s_nNextID++),
-	m_pFirst(LF_NULL),
-	m_pLast(LF_NULL),
+	m_pFirst(FS_NULL),
+	m_pLast(FS_NULL),
 	m_nCount(0)
 {}
 
@@ -21,7 +21,7 @@ CLfListStack::~CLfListStack()
 CLfListStack::LSItem* CLfListStack::Pop()
 {
 	if(!m_pFirst)
-		return LF_NULL;
+		return FS_NULL;
 	
 	CLfListStack::LSItem* pRes=m_pFirst;
 		
@@ -29,14 +29,14 @@ CLfListStack::LSItem* CLfListStack::Pop()
 	m_pFirst=m_pFirst->m_pNext;
 	//If the first node was also the last node then we also
 	//need to set the last node to null.
-	if(m_pFirst==LF_NULL)
+	if(m_pFirst==FS_NULL)
 	{
-		m_pLast=LF_NULL;
+		m_pLast=FS_NULL;
 	}
 	else
 	{
 		//The first node's previous must be set to null.
-		m_pFirst->m_pPrev=LF_NULL;
+		m_pFirst->m_pPrev=FS_NULL;
 	}
 	
 	m_nCount--;
@@ -59,7 +59,7 @@ void CLfListStack::Push(CLfListStack::LSItem* pNode)
 		//Warning the node was still in a list.
 	}
 	#endif
-	pNode->m_pPrev=LF_NULL;
+	pNode->m_pPrev=FS_NULL;
 	pNode->m_pNext=m_pFirst;
 	pNode->m_nListStackID=m_nID;
 	if(m_pFirst)
@@ -75,9 +75,9 @@ void CLfListStack::Push(CLfListStack::LSItem* pNode)
 }
 
 
-lf_bool CLfListStack::IsEmpty()
+fs_bool CLfListStack::IsEmpty()const
 {		
-	return m_pFirst?LF_FALSE:LF_TRUE;
+	return m_pFirst?FS_FALSE:FS_TRUE;
 }
 
 
@@ -87,8 +87,8 @@ void CLfListStack::Clear()
 	{
 		pNode->m_nListStackID=0;
 	}
-	m_pFirst=LF_NULL;
-	m_pLast=LF_NULL;
+	m_pFirst=FS_NULL;
+	m_pLast=FS_NULL;
 	m_nCount=0;
 }
 
@@ -105,14 +105,14 @@ void CLfListStack::Remove(CLfListStack::LSItem* pNode)
 		m_pFirst=m_pFirst->m_pNext;
 		//If the first node was also the last node then we also
 		//need to set the last node to null.
-		if(m_pFirst==LF_NULL)
+		if(m_pFirst==FS_NULL)
 		{
-			m_pLast=LF_NULL;
+			m_pLast=FS_NULL;
 		}
 		else
 		{
 			//The first node's previous must be set to null.
-			m_pFirst->m_pPrev=LF_NULL;
+			m_pFirst->m_pPrev=FS_NULL;
 		}
 	}
 	else if(pNode==m_pLast)
@@ -120,7 +120,7 @@ void CLfListStack::Remove(CLfListStack::LSItem* pNode)
 		//The last node is also a special case, but we know it isn't the only
 		//node in the list because that would have been checked above.
 		m_pLast=m_pLast->m_pPrev;
-		m_pLast->m_pNext=LF_NULL;
+		m_pLast->m_pNext=FS_NULL;
 	}
 	else
 	{
@@ -136,11 +136,11 @@ void CLfListStack::Remove(CLfListStack::LSItem* pNode)
 	m_nCount--;
 }
 
-void CLfListStack::Init(CLfListStack::LSItem* pList, lf_dword nCount, lf_dword nItemSize)
+void CLfListStack::Init(CLfListStack::LSItem* pList, fs_dword nCount, fs_dword nItemSize)
 {
-	for(lf_dword i=0; i<nCount; i++)
+	for(fs_dword i=0; i<nCount; i++)
 	{
-		LSItem* pCurItem=(LSItem*)((lf_byte*)pList+i*nItemSize);
+		LSItem* pCurItem=(LSItem*)((fs_byte*)pList+i*nItemSize);
 		pCurItem->m_nListStackID=0;
 		pCurItem->m_nItemID=i;
 		Push(pCurItem);

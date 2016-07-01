@@ -1,27 +1,28 @@
 /**********************************************************************
-*** lf_bdio_ex.c - Includes extra functions for basic input output
+*** fs_bdio_ex.c - Includes extra functions for basic input output
 ***
 **********************************************************************/
+#include "fs_bdio.h"
+#include "fs_internal.h"
 #include <zlib.h>
-#include "lf_bdio.h"
 
 voidpf ZLIB_Alloc(voidpf opaque, uInt items, uInt size)
 {
-	return LF_Malloc(items*size);
+	return FS_Malloc(items*size, LF_ALLOC_REASON_SCRATCH, "FS_ZLIB",__FILE__,__LINE__);
 }
 
 void ZLIB_Free(voidpf opaque, voidpf address)
 {
-	LF_Free(address);
+	FS_Free(address, LF_ALLOC_REASON_SCRATCH);
 }
 
 
-lf_dword BDIO_WriteCompressed(BDIO_FILE File, lf_dword nSize, void* pInBuffer)
+fs_dword BDIO_WriteCompressed(BDIO_FILE File, fs_dword nSize, void* pInBuffer)
 {
-	lf_dword nWritten=0;
+	fs_dword nWritten=0;
 	z_stream stream;
 	int err;
-	lf_byte* pCmpBuffer=LF_Malloc(nSize);
+	fs_byte* pCmpBuffer=FS_Malloc(nSize, LF_ALLOC_REASON_SCRATCH, "FS", __FILE__, __LINE__);
 	if(!pCmpBuffer)
 		return 0;
 		
@@ -36,26 +37,26 @@ lf_dword BDIO_WriteCompressed(BDIO_FILE File, lf_dword nSize, void* pInBuffer)
 	err=deflateInit(&stream, Z_DEFAULT_COMPRESSION);
 	if(err!=Z_OK)
 	{
-		LF_Free(pCmpBuffer);
+		FS_Free(pCmpBuffer, LF_ALLOC_REASON_SCRATCH);
 		return 0;
 	}
 	err=deflate(&stream, Z_FINISH);
 	if(err!=Z_STREAM_END)
 	{
 		deflateEnd(&stream);
-		LF_Free(pCmpBuffer);
+		FS_Free(pCmpBuffer, LF_ALLOC_REASON_SCRATCH);
 		return 0;
 	}
 	nWritten=stream.total_out;
 	deflateEnd(&stream);
 	nWritten=BDIO_Write(File, nWritten, pCmpBuffer);
 	
-	LF_Free(pCmpBuffer);
+	FS_Free(pCmpBuffer, LF_ALLOC_REASON_SCRATCH);
 	return nWritten;
 }
 
 
-lf_dword BDIO_ReadCompressed(BDIO_FILE File, lf_dword nSize, void* pInBuffer)
+fs_dword BDIO_ReadCompressed(BDIO_FILE File, fs_dword nSize, void* pInBuffer)
 {
 	//The BDIO_ReadCompressed function is somewhat complicated.  Unlike the
 	//BDIO_WriteCompressed method. Also note that this function returns the 
@@ -63,9 +64,9 @@ lf_dword BDIO_ReadCompressed(BDIO_FILE File, lf_dword nSize, void* pInBuffer)
 	//data read from the file.
 	z_stream in_stream;
 	int err;
-	lf_dword nRead;
-	lf_dword nPos;
-	lf_byte* pCmpBuffer=LF_Malloc(nSize);
+	fs_dword nRead;
+	fs_dword nPos;
+	fs_byte* pCmpBuffer=FS_Malloc(nSize, LF_ALLOC_REASON_SCRATCH, "FS", __FILE__, __LINE__);
 	
 	if(!pCmpBuffer)
 		return 0;
@@ -85,32 +86,32 @@ lf_dword BDIO_ReadCompressed(BDIO_FILE File, lf_dword nSize, void* pInBuffer)
 	err=inflateInit(&in_stream);
 	if(Z_OK != err)
 	{
-		LF_Free(pCmpBuffer);
-		BDIO_Seek(File, nPos, BDIO_SEEK_BEGIN);
+		FS_Free(pCmpBuffer, LF_ALLOC_REASON_SCRATCH);
+		BDIO_Seek(File, nPos, LF_SEEK_BEGIN);
 		return 0;
 	}
 	
 	err=inflate(&in_stream, Z_FINISH);
 	nRead=in_stream.total_out;
-	BDIO_Seek(File, nPos+in_stream.total_in, BDIO_SEEK_BEGIN);
+	BDIO_Seek(File, nPos+in_stream.total_in, LF_SEEK_BEGIN);
 	inflateEnd(&in_stream);
 	
-	LF_Free(pCmpBuffer);
+	FS_Free(pCmpBuffer, LF_ALLOC_REASON_SCRATCH);
 	return nRead;
 }
 
-lf_dword LF_SYS2_EXPORTS BDIO_CopyData(BDIO_FILE DestFile, BDIO_FILE SourceFile, lf_dword nSize)
+fs_dword BDIO_CopyData(BDIO_FILE DestFile, BDIO_FILE SourceFile, fs_dword nSize)
 {
-	lf_dword i=0;
-	lf_byte byte=0;
-	lf_dword nWritten=0;
-	lf_byte* pData=LF_Malloc(nSize);
+	fs_dword i=0;
+	fs_byte byte=0;
+	fs_dword nWritten=0;
+	fs_byte* pData=FS_Malloc(nSize, LF_ALLOC_REASON_SCRATCH, "FS", __FILE__,__LINE__);
 	if(!pData)
 		return 0;
 		
 	nWritten=BDIO_Read(SourceFile, nSize, pData);
 	nWritten=BDIO_Write(DestFile, nWritten, pData);
-	LF_Free(pData);
+	FS_Free(pData, LF_ALLOC_REASON_SCRATCH);
 	return nWritten;
 }
 

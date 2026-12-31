@@ -41,7 +41,7 @@ extern "C"{
 /* File System Types */
 typedef unsigned int fs_uint;
 typedef unsigned char fs_byte;
-typedef unsigned long fs_dword, fs_ulong;
+typedef unsigned long fs_dword;
 typedef signed long fs_long;
 typedef float fs_float;
 #if defined( __WIN32__ )
@@ -55,16 +55,14 @@ typedef unsigned __int64 fs_size_t;
 #endif
 
 typedef char fs_char8;
-typedef fs_char8 *fs_str8;
-typedef const char *fs_cstr8;
 
 #ifdef __cplusplus
-typedef wchar_t fs_char16;
+typedef wchar_t fs_char;
 #else !__cplusplus
-typedef unsigned short fs_char16;
+typedef unsigned short fs_char;
 #endif __cplusplus
-typedef fs_char16 *fs_str16;
-typedef const fs_char16 *fs_cstr16;
+typedef fs_char *fs_str;
+typedef const fs_char *fs_cstr;
 
 typedef struct _fs_large_integer
 {
@@ -83,11 +81,10 @@ typedef int fs_bool;
 #endif __cplusplus
 
 #define FS_MAX_PATH 255
-typedef fs_char8  fs_pathA[FS_MAX_PATH+1];
-typedef fs_char16 fs_pathW[FS_MAX_PATH+1];
+typedef fs_char fs_path[FS_MAX_PATH+1];
 
 /********************************
-Mouting options.
+Mounting options.
 ********************************/
 static const fs_dword MOUNT_MOUNT_SUBDIRS         = (1 << 1);
 static const fs_dword MOUNT_FILE_OVERWRITE        = (1 << 2);
@@ -129,10 +126,8 @@ typedef void  ( * FS_FREE_FUNC)(void* p, LF_ALLOC_REASON Reason);
 
 void  FS_SYS2_EXPORTS FS_SetMemFuncs(FS_ALLOC_FUNC pAlloc, FS_FREE_FUNC pFree);
 
-typedef void ( * FS_ENUMERATE_FUNCA )( fs_cstr8 Filename , void* Data );
-typedef void ( * FS_ENUMERATE_FUNCW )( fs_cstr16 Filename , void* Data );
-void FS_SYS2_EXPORTS FS_EnumerateFilesOfTypeA( fs_cstr8 Ext , FS_ENUMERATE_FUNCA EnumerateFunc , void* Data );
-void FS_SYS2_EXPORTS FS_EnumerateFilesOfTypeW( fs_cstr16 Ext , FS_ENUMERATE_FUNCW EnumerateFunc , void* Data );
+typedef void ( * FS_ENUMERATE_FUNC )( fs_cstr Filename , void* Data );
+void FS_SYS2_EXPORTS FS_EnumerateFilesOfType( fs_cstr Ext , FS_ENUMERATE_FUNC EnumerateFunc , void* Data );
 
 /*************************
 	Error Handling Stuff
@@ -149,20 +144,16 @@ typedef enum _FS_ERR_LEVEL
 }FS_ERR_LEVEL;
 
 void FS_SYS2_EXPORTS FS_SetErrLevel(FS_ERR_LEVEL nLevel);
-void FS_SYS2_EXPORTS FS_SetErrPrintFn(void (__cdecl*pfn)(fs_cstr16 szFormat));
+void FS_SYS2_EXPORTS FS_SetErrPrintFn(void (__cdecl*pfn)(fs_cstr szFormat));
 
-typedef void (__cdecl * FS_ERR_CALLBACK)(fs_cstr16);
+typedef void (__cdecl * FS_ERR_CALLBACK)(fs_cstr);
 
 /* File System Functions Mounting, etc. */
 fs_bool  FS_SYS2_EXPORTS FS_Initialize(FS_ALLOC_FUNC pAlloc, FS_FREE_FUNC pFree);
-fs_dword FS_SYS2_EXPORTS FS_MountBaseA(fs_cstr8 szOSPath);
-fs_dword FS_SYS2_EXPORTS FS_MountBaseW(fs_cstr16 szOSPath);
-fs_dword FS_SYS2_EXPORTS FS_MountA(fs_cstr8 szOSPath, fs_cstr8 szMountPath, fs_dword Flags);
-fs_dword FS_SYS2_EXPORTS FS_MountW(fs_cstr16 szOSPath, fs_cstr16 szMountPath, fs_dword Flags);
-fs_bool  FS_SYS2_EXPORTS FS_ExistsA(fs_cstr8 szFilename);
-fs_bool  FS_SYS2_EXPORTS FS_ExistsW(fs_cstr16 szFilename);
-fs_dword FS_SYS2_EXPORTS FS_MountLPKA(fs_cstr8 szMountedFile, fs_dword Flags);
-fs_dword FS_SYS2_EXPORTS FS_MountLPKW(fs_cstr16 szMountedFile, fs_dword Flags);
+fs_dword FS_SYS2_EXPORTS FS_MountBase(fs_cstr szOSPath);
+fs_dword FS_SYS2_EXPORTS FS_Mount(fs_cstr szOSPath, fs_cstr szMountPath, fs_dword Flags);
+fs_bool  FS_SYS2_EXPORTS FS_Exists(fs_cstr szFilename);
+fs_dword FS_SYS2_EXPORTS FS_MountLPK(fs_cstr szMountedFile, fs_dword Flags);
 fs_bool  FS_SYS2_EXPORTS FS_UnMountAll();
 fs_bool  FS_SYS2_EXPORTS FS_Shutdown();
 
@@ -177,8 +168,7 @@ void     FS_SYS2_EXPORTS FS_PrintMountInfo(FS_PRINT_MOUNT_INFO_TYPE Type);
 /* File Access Functions Opening, Closing, Reading, Writing, etc. */
 typedef void* LF_FILE3;
 
-LF_FILE3  FS_SYS2_EXPORTS LF_OpenA(fs_cstr8 szFilename, fs_dword Access, fs_dword CreateMode);
-LF_FILE3  FS_SYS2_EXPORTS LF_OpenW(fs_cstr16 szFilename, fs_dword Access, fs_dword CreateMode);
+LF_FILE3  FS_SYS2_EXPORTS LF_Open(fs_cstr szFilename, fs_dword Access, fs_dword CreateMode);
 fs_bool   FS_SYS2_EXPORTS LF_Close(LF_FILE3 File);
 fs_dword  FS_SYS2_EXPORTS LF_Read(LF_FILE3 File, void* pOutBuffer, fs_dword nSize);
 fs_dword  FS_SYS2_EXPORTS LF_Write(LF_FILE3 File, const void* pInBuffer, fs_dword nSize);
@@ -189,8 +179,7 @@ const void* FS_SYS2_EXPORTS LF_GetMemPointer(LF_FILE3 File);
 fs_bool   FS_SYS2_EXPORTS LF_IsEOF(LF_FILE3 File);
 
 //Helper functions:
-fs_str8  FS_SYS2_EXPORTS FS_GetFileNameFromPathA(fs_str8 szFileName, fs_cstr8 szFullPath);
-fs_str16 FS_SYS2_EXPORTS FS_GetFileNameFromPathW(fs_str16 szFileName, fs_cstr16 szFullPath);
+fs_str FS_SYS2_EXPORTS FS_GetFileNameFromPath(fs_str szFileName, fs_cstr szFullPath);
 
 #ifdef __cplusplus
 } /* extern "C" */

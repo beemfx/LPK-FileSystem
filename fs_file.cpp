@@ -26,7 +26,7 @@ fs_dword CLFile::Read(void* pOutBuffer, fs_dword nSize)
 {
 	if(!FS_CheckFlag(m_nAccess, LF_ACCESS_READ))
 	{
-		FS_ErrPrintW(
+		FS_ErrPrint(
 			L"File Read Error: \"%s\" doesn't have read permission.", 
 			ERR_LEVEL_ERROR, 
 			m_szPathW);
@@ -42,7 +42,7 @@ fs_dword CLFile::Read(void* pOutBuffer, fs_dword nSize)
 	//which it shouldn't, then we can't read anything.	
 	if(m_nFilePointer>m_nSize)
 	{
-		FS_ErrPrintW(
+		FS_ErrPrint(
 			L"File Read Error: Imposible situation the file pointer has gone pas the end of the file.",
 			ERR_LEVEL_ERROR);
 			
@@ -62,14 +62,14 @@ fs_dword CLFile::Read(void* pOutBuffer, fs_dword nSize)
 	if(FS_CheckFlag(m_nAccess, LF_ACCESS_MEMORY))
 	{
 		//Doing a memory read...
-		FS_ErrPrintA("Performing memory read...", ERR_LEVEL_SUPERDETAIL);
+		FS_ErrPrint(L"Performing memory read...", ERR_LEVEL_SUPERDETAIL);
 		memcpy(pOutBuffer, (void*)((fs_size_t)m_pData+m_nFilePointer), nSize);
 		m_nFilePointer+=nSize;
 	}
 	else
 	{
 		//Doing a disk read...
-		FS_ErrPrintA("Performing disk read...", ERR_LEVEL_SUPERDETAIL);
+		FS_ErrPrint(L"Performing disk read...", ERR_LEVEL_SUPERDETAIL);
 		BDIO_Seek(m_BaseFile, m_nBaseFileBegin+m_nFilePointer, LF_SEEK_BEGIN);
 		nSize=BDIO_Read(m_BaseFile, nSize, pOutBuffer);
 		m_nFilePointer+=nSize;
@@ -77,7 +77,7 @@ fs_dword CLFile::Read(void* pOutBuffer, fs_dword nSize)
 	
 	//If we've reached the end of the file, set the EOF flag.
 	m_bEOF=m_nFilePointer>=m_nSize;
-	//FS_ErrPrintW(L"Read %d bytes.", ERR_LEVEL_ERROR, nSize);
+	//FS_ErrPrint(L"Read %d bytes.", ERR_LEVEL_ERROR, nSize);
 	return nSize;
 }
 
@@ -86,7 +86,7 @@ fs_dword CLFile::Write(const void* pInBuffer, fs_dword nSize)
 	if(!FS_CheckFlag(m_nAccess, LF_ACCESS_WRITE) 
 		|| FS_CheckFlag(m_nAccess, LF_ACCESS_MEMORY))
 	{
-		FS_ErrPrintW(
+		FS_ErrPrint(
 			L"File Write Error: \"%s\" doesn't have write permission.", 
 			ERR_LEVEL_ERROR, 
 			m_szPathW);
@@ -137,7 +137,7 @@ fs_dword CLFile::Seek(LF_SEEK_TYPE nMode, fs_long nOffset)
 		m_nFilePointer=nOffset>=0?m_nSize:0;
 	}
 	
-	FS_ErrPrintA("Seeked to %d out of %d", ERR_LEVEL_SUPERDETAIL, m_nFilePointer, m_nSize);
+	FS_ErrPrint(L"Seeked to %d out of %d", ERR_LEVEL_SUPERDETAIL, m_nFilePointer, m_nSize);
 	//Set the EOF flag if necessary.
 	m_bEOF=m_nFilePointer>=m_nSize;
 	return m_nFilePointer;

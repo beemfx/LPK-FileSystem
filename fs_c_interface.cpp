@@ -23,7 +23,7 @@ extern "C" fs_bool FS_Initialize(FS_ALLOC_FUNC pAlloc, FS_FREE_FUNC pFree)
 	g_pFS=new CLFileSystem;
 	if(!g_pFS)
 	{
-		FS_ErrPrintW(L"FS_Initalize Error: Not enough memory.", ERR_LEVEL_ERROR);
+		FS_ErrPrint(L"FS_Initalize Error: Not enough memory.", ERR_LEVEL_ERROR);
 		return FS_FALSE;
 	}
 
@@ -40,44 +40,24 @@ extern "C" fs_bool FS_Shutdown()
 	return bResult;
 }
 
-extern "C" fs_dword FS_MountBaseA(fs_cstr8 szOSPath)
+extern "C" fs_dword FS_MountBase(fs_cstr szOSPath)
 {
-	return g_pFS->MountBaseA(szOSPath);
-}
-extern "C" fs_dword FS_MountBaseW(fs_cstr16 szOSPath)
-{
-	return g_pFS->MountBaseW(szOSPath);
+	return g_pFS->MountBase(szOSPath);
 }
 
-extern "C" fs_dword FS_MountA(fs_cstr8 szOSPath, fs_cstr8 szMountPath, fs_dword Flags)
+extern "C" fs_dword FS_Mount(fs_cstr szOSPath, fs_cstr szMountPath, fs_dword Flags)
 {
-	return g_pFS->MountA(szOSPath, szMountPath, Flags);
+	return g_pFS->Mount(szOSPath, szMountPath, Flags);
 }
 
-extern "C" fs_dword FS_MountW(fs_cstr16 szOSPath, fs_cstr16 szMountPath, fs_dword Flags)
+extern "C" fs_bool FS_Exists(fs_cstr szFilename)
 {
-	return g_pFS->MountW(szOSPath, szMountPath, Flags);
+	return g_pFS->Exists(szFilename);
 }
 
-extern "C" fs_bool FS_ExistsA(fs_cstr8 szFilename)
+extern "C" fs_dword FS_MountLPK(fs_cstr szMountedFile, fs_dword Flags)
 {
-	return g_pFS->ExistsA(szFilename);
-}
-extern "C" fs_bool FS_ExistsW(fs_cstr16 szFilename)
-{
-	return g_pFS->ExistsW(szFilename);
-}
-
-
-	
-extern "C" fs_dword FS_MountLPKA(fs_cstr8 szMountedFile, fs_dword Flags)
-{
-	return g_pFS->MountLPKA(szMountedFile, Flags);
-}
-
-extern "C" fs_dword FS_MountLPKW(fs_cstr16 szMountedFile, fs_dword Flags)
-{
-	return g_pFS->MountLPKW(szMountedFile, Flags);
+	return g_pFS->MountLPK(szMountedFile, Flags);
 }
 
 extern "C" fs_bool FS_UnMountAll()
@@ -86,14 +66,9 @@ extern "C" fs_bool FS_UnMountAll()
 }
 
 //File access functions c-interface.
-extern "C" LF_FILE3 LF_OpenA(fs_cstr8 szFilename, fs_dword Access, fs_dword CreateMode)
+extern "C" LF_FILE3 LF_Open(fs_cstr szFilename, fs_dword Access, fs_dword CreateMode)
 {
-	return g_pFS->OpenFileA(szFilename, Access, CreateMode);
-}
-
-extern "C" LF_FILE3 LF_OpenW(fs_cstr16 szFilename, fs_dword Access, fs_dword CreateMode)
-{
-	return g_pFS->OpenFileW(szFilename, Access, CreateMode);
+	return g_pFS->OpenFile(szFilename, Access, CreateMode);
 }
 
 extern "C" fs_bool LF_Close(LF_FILE3 File)
@@ -137,12 +112,7 @@ extern "C" fs_bool LF_IsEOF(LF_FILE3 File)
 	return pFile->IsEOF();
 }
 
-extern "C" void FS_EnumerateFilesOfTypeA( fs_cstr8 Ext , FS_ENUMERATE_FUNCA EnumerateFunc , void* Data )
+extern "C" void FS_EnumerateFilesOfType( fs_cstr Ext , FS_ENUMERATE_FUNC EnumerateFunc , void* Data )
 {
-	return g_pFS->EnumerateFilesOfTypeA( Ext , EnumerateFunc, Data );
-}
-
-extern "C" void FS_EnumerateFilesOfTypeW( fs_cstr16 Ext , FS_ENUMERATE_FUNCW EnumerateFunc , void* Data )
-{
-	return g_pFS->EnumerateFilesOfTypeW( Ext , EnumerateFunc, Data );
+	if( g_pFS ) g_pFS->EnumerateFilesOfType( Ext , EnumerateFunc, Data );
 }

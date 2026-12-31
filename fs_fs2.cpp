@@ -60,8 +60,8 @@ void CLFileSystem::PrintMountInfo(FS_PRINT_MOUNT_INFO_TYPE Type)
 {
 	if( PRINT_MOUNT_INFO_FULL == Type )
 	{
-		FS_ErrPrintW(L"Base mounted at \"%s\"", ERR_LEVEL_ALWAYS, this->m_szBasePath);
-		FS_ErrPrintW(L"Mounted Files:", ERR_LEVEL_ALWAYS);
+		FS_ErrPrint(L"Base mounted at \"%s\"", ERR_LEVEL_ALWAYS, this->m_szBasePath);
+		FS_ErrPrint(L"Mounted Files:", ERR_LEVEL_ALWAYS);
 	}
 	for( CPartTable* Table = m_PrtTableList; FS_NULL != Table; Table = Table->GetNext() )
 	{
@@ -69,10 +69,10 @@ void CLFileSystem::PrintMountInfo(FS_PRINT_MOUNT_INFO_TYPE Type)
 	}
 }
 
-CLFileSystem::MOUNT_FILE* CLFileSystem::GetFileInfoW( fs_cstr16 szMountPath , CPartTable** OwnerTable )
+CLFileSystem::MOUNT_FILE* CLFileSystem::GetFileInfo( fs_cstr szMountPath , CPartTable** OwnerTable )
 {
-	fs_pathW sFixed;
-	FS_FixCaseW(sFixed, szMountPath);
+	fs_path sFixed;
+	FS_FixCase(sFixed, szMountPath);
 	MOUNT_FILE* FoundFile = FS_NULL;
 	for( CPartTable* Table = m_PrtTableList; FS_NULL != Table && FS_NULL == FoundFile; Table = Table->GetNext() )
 	{
@@ -83,13 +83,6 @@ CLFileSystem::MOUNT_FILE* CLFileSystem::GetFileInfoW( fs_cstr16 szMountPath , CP
 		}
 	}
 	return FoundFile;
-}
-
-CLFileSystem::MOUNT_FILE* CLFileSystem::GetFileInfoA( fs_cstr8 szMountPath , CPartTable** OwnerTable )
-{
-	fs_pathW szMountedFileW;
-	mbstowcs(szMountedFileW, szMountPath, FS_MAX_PATH);
-	return GetFileInfoW( szMountedFileW , OwnerTable );
 }
 
 
@@ -105,48 +98,24 @@ CLFileSystem::MOUNT_FILE* CLFileSystem::GetFileInfoA( fs_cstr8 szMountPath , CPa
 //be mounted.  I want to change that, however, so that a path can be mounted
 //to where files should be saved.
 
-fs_dword CLFileSystem::MountBaseW(fs_cstr16 szOSPath)
+fs_dword CLFileSystem::MountBase(fs_cstr szOSPath)
 {
 	if(m_bBaseMounted)
 	{
-		FS_ErrPrintW(L"MountBase Error 1: The base file system is already mounted.  Call UnMountAll before mounting the base.", ERR_LEVEL_ERROR);
+		FS_ErrPrint(L"MountBase Error 1: The base file system is already mounted.  Call UnMountAll before mounting the base.", ERR_LEVEL_ERROR);
 		return 0;
 	}
 	
-	if(!BDIO_ChangeDirW(szOSPath))
+	if(!BDIO_ChangeDir(szOSPath))
 	{
-		FS_ErrPrintW(L"MountBase Error 2: Could not mount base file system.", ERR_LEVEL_ERROR);
+		FS_ErrPrint(L"MountBase Error 2: Could not mount base file system.", ERR_LEVEL_ERROR);
 		return 0;
 	}
 	
-	BDIO_GetCurrentDirW(m_szBasePath, FS_MAX_PATH);	
+	BDIO_GetCurrentDir(m_szBasePath, FS_MAX_PATH);	
 	m_bBaseMounted=FS_TRUE;
-	fs_dword nMountCount=MountW(L".", L"/", 0);
-	FS_ErrPrintW(L"Mounted \"%s\" to \"/\"", ERR_LEVEL_DETAIL, m_szBasePath);
-	return nMountCount;
-}
-
-fs_dword CLFileSystem::MountBaseA(fs_cstr8 szOSPath)
-{
-	if(m_bBaseMounted)
-	{
-		FS_ErrPrintW(L"MountBase Error 3: The base file system is already mounted.  Call UnMountAll before mounting the base.", ERR_LEVEL_ERROR);
-		return 0;
-	}
-	
-	if(!BDIO_ChangeDirA(szOSPath))
-	{
-		FS_ErrPrintW(L"MountBase Error 4: Could not mount base file system.", ERR_LEVEL_ERROR);
-		return 0;
-	}
-	
-	fs_pathA szBasePath;
-	BDIO_GetCurrentDirA(szBasePath, FS_MAX_PATH);
-	mbstowcs(m_szBasePath, szBasePath, FS_MAX_PATH);
-		
-	m_bBaseMounted=FS_TRUE;
-	fs_dword nMountCount=MountA(".", "/", 0);
-	FS_ErrPrintW(L"Mounted \"%s\" to \"/\"", ERR_LEVEL_DETAIL, m_szBasePath);
+	fs_dword nMountCount=Mount(L".", L"/", 0);
+	FS_ErrPrint(L"Mounted \"%s\" to \"/\"", ERR_LEVEL_DETAIL, m_szBasePath);
 	return nMountCount;
 }
 
@@ -176,25 +145,25 @@ fs_dword CLFileSystem::MountBaseA(fs_cstr8 szOSPath)
 //If neither flag is specified files will never get overwritten and the first
 //file to be mounted will always take precidence.
 
-fs_dword CLFileSystem::MountLPKW(fs_cstr16 szMountedFileOrg, fs_dword Flags)
+fs_dword CLFileSystem::MountLPK(fs_cstr szMountedFileOrg, fs_dword Flags)
 {
-	fs_pathW szMountedFile;
-	FS_FixCaseW(szMountedFile, szMountedFileOrg);
+	fs_path szMountedFile;
+	FS_FixCase(szMountedFile, szMountedFileOrg);
 
-	MOUNT_FILE* pMountFile=GetFileInfoW(szMountedFile,FS_NULL);
+	MOUNT_FILE* pMountFile=GetFileInfo(szMountedFile,FS_NULL);
 	if(!pMountFile)
 	{
-		FS_ErrPrintW(L"MountLPK Error 5: The archive file \"%s\" has not been mounted.", ERR_LEVEL_ERROR, szMountedFile);
+		FS_ErrPrint(L"MountLPK Error 5: The archive file \"%s\" has not been mounted.", ERR_LEVEL_ERROR, szMountedFile);
 		return 0;
 	}
-	fs_pathW szMountDir;
-	FS_GetDirFromPathW(szMountDir, szMountedFile);
-	FS_ErrPrintW(L"Expanding \"%s\" to \"%s\"", ERR_LEVEL_NOTICE, szMountedFile, szMountDir);
+	fs_path szMountDir;
+	FS_GetDirFromPath(szMountDir, szMountedFile);
+	FS_ErrPrint(L"Expanding \"%s\" to \"%s\"", ERR_LEVEL_NOTICE, szMountedFile, szMountDir);
 	
 	CLArchive lpkFile;
-	if(!lpkFile.OpenW(pMountFile->szOSFileW))
+	if(!lpkFile.Open(pMountFile->szOSFileW))
 	{
-		FS_ErrPrintW(L"Could not mount \"%s\".  Possibly not a valid archive.", ERR_LEVEL_ERROR, szMountedFile);
+		FS_ErrPrint(L"Could not mount \"%s\".  Possibly not a valid archive.", ERR_LEVEL_ERROR, szMountedFile);
 		return 0;
 	}
 
@@ -208,7 +177,9 @@ fs_dword CLFileSystem::MountLPKW(fs_cstr16 szMountedFileOrg, fs_dword Flags)
 			continue;
 		
 		MOUNT_FILE mountFile;
-		swprintf(mountFile.szMountFileW, FS_MAX_PATH, L"%s%s", szMountDir, fileInfo.szFilename);
+		fs_path CorrectedFilename;
+		FS_FixCase( CorrectedFilename , fileInfo.szFilename );
+		swprintf(mountFile.szMountFileW, FS_MAX_PATH, L"%s%s", szMountDir, CorrectedFilename);
 		swprintf(mountFile.szOSFileW, FS_MAX_PATH, L"%s", pMountFile->szOSFileW);
 		mountFile.nSize=fileInfo.nSize;
 		mountFile.nCmpSize=fileInfo.nCmpSize;
@@ -221,7 +192,7 @@ fs_dword CLFileSystem::MountLPKW(fs_cstr16 szMountedFileOrg, fs_dword Flags)
 			dwMounted++;
 		else
 		{
-			FS_ErrPrintW(
+			FS_ErrPrint(
 				L"Mount Error 6: Could not mount \"%s\" (%s).", 
 					ERR_LEVEL_ERROR, 
 					mountFile.szMountFileW,
@@ -231,81 +202,19 @@ fs_dword CLFileSystem::MountLPKW(fs_cstr16 szMountedFileOrg, fs_dword Flags)
 	return dwMounted;
 }
 
-fs_dword CLFileSystem::MountLPKA(fs_cstr8 szMountedFileOrg, fs_dword Flags)
-{
-	fs_pathA szMountedFile;
-	FS_FixCaseA(szMountedFile, szMountedFileOrg);
-
-	fs_pathW szMountedFileW;
-	mbstowcs(szMountedFileW, szMountedFile, FS_MAX_PATH);
-	MOUNT_FILE* pMountFile=GetFileInfoW( szMountedFileW , FS_NULL );
-	if(!pMountFile)
-	{
-		FS_ErrPrintW(L"MountLPK Error 7: The archive file \"%s\" has not been mounted.", ERR_LEVEL_ERROR, szMountedFileW);
-		return 0;
-	}
-	fs_pathW szMountDir;
-	FS_GetDirFromPathW(szMountDir, szMountedFileW);
-	FS_ErrPrintW(L"Expanding \"%s\" to \"%s\"", ERR_LEVEL_NOTICE, szMountedFileW, szMountDir);
-	
-	fs_pathA szOSFileA;
-	wcstombs(szOSFileA, pMountFile->szOSFileW, FS_MAX_PATH);
-	
-	CLArchive lpkFile;
-	if(!lpkFile.OpenA(szOSFileA))
-	{
-		FS_ErrPrintW(L"Could not mount \"%s\".  Possibly not a valid archive.", ERR_LEVEL_ERROR, szMountedFile);
-		return 0;
-	}
-
-	pMountFile->Flags |= MOUNT_FILE::MOUNT_FILE_READONLY;
-	
-	fs_dword dwMounted=0;
-	for(fs_dword i=0; i<lpkFile.GetNumFiles(); i++)
-	{
-		LPK_FILE_INFO fileInfo;
-		if(!lpkFile.GetFileInfo(i, &fileInfo))
-			continue;
-		
-		MOUNT_FILE mountFile;
-		swprintf(mountFile.szMountFileW, FS_MAX_PATH, L"%s%s", szMountDir, fileInfo.szFilename);
-		swprintf(mountFile.szOSFileW, FS_MAX_PATH, L"%s", pMountFile->szOSFileW);
-		mountFile.nSize=fileInfo.nSize;
-		mountFile.nCmpSize=fileInfo.nCmpSize;
-		mountFile.nOffset=fileInfo.nOffset;	
-		mountFile.Flags=MOUNT_FILE::MOUNT_FILE_ARCHIVED|MOUNT_FILE::MOUNT_FILE_READONLY;
-		if(fileInfo.nType==LPK_FILE_TYPE_ZLIBCMP)
-			mountFile.Flags|=MOUNT_FILE::MOUNT_FILE_ZLIBCMP;
-		
-		if(MountFile(&mountFile, Flags))
-			dwMounted++;
-		else
-		{
-			FS_ErrPrintW(
-				L"Mount Error 6: Could not mount \"%s\" (%s).", 
-					ERR_LEVEL_ERROR, 
-					mountFile.szMountFileW,
-					mountFile.szOSFileW);
-		}
-	}
-	return dwMounted;
-}
-
-
-
-fs_dword CLFileSystem::MountDirW(fs_cstr16 szOSPath, fs_cstr16 szMount, fs_dword Flags)
+fs_dword CLFileSystem::MountDir(fs_cstr szOSPath, fs_cstr szMount, fs_dword Flags)
 {
 	fs_dword nMountCount=0;
 	fs_bool bRes=0;
 	
-	fs_pathW szSearchPath;
+	fs_path szSearchPath;
 	_snwprintf(szSearchPath, FS_MAX_PATH, L"%s%c*", szOSPath, BDIO_GetOsPathSeparator());
 	//Recursivley mount all files...
 	BDIO_FIND_DATAW sData;
-	BDIO_FIND hFind=BDIO_FindFirstFileW(szSearchPath, &sData);
+	BDIO_FIND hFind=BDIO_FindFirstFile(szSearchPath, &sData);
 	if(!hFind)
 	{
-		FS_ErrPrintW(
+		FS_ErrPrint(
 			L"Mount Error 9: Could not mount any files.  \"%s\" may not exist.",
 			ERR_LEVEL_ERROR,
 			szOSPath);
@@ -322,7 +231,7 @@ fs_dword CLFileSystem::MountDirW(fs_cstr16 szOSPath, fs_cstr16 szMount, fs_dword
 	bRes=MountFile(&mountInfo, Flags);
 	if(!bRes)
 	{
-		FS_ErrPrintW(L"Mount Error 10: Could not mount \"%s\".", ERR_LEVEL_ERROR, mountInfo.szOSFileW);
+		FS_ErrPrint(L"Mount Error 10: Could not mount \"%s\".", ERR_LEVEL_ERROR, mountInfo.szOSFileW);
 		BDIO_FindClose(hFind);
 		return nMountCount;
 	}
@@ -333,7 +242,7 @@ fs_dword CLFileSystem::MountDirW(fs_cstr16 szOSPath, fs_cstr16 szMount, fs_dword
 		MOUNT_FILE sMountFile;
 		_snwprintf(sMountFile.szOSFileW, FS_MAX_PATH, L"%s%c%s", szOSPath, BDIO_GetOsPathSeparator(), sData.szFilename);
 		_snwprintf(sMountFile.szMountFileW, FS_MAX_PATH, L"%s%s", szMount, sData.szFilename);
-		FS_FixCaseW(sMountFile.szMountFileW, sMountFile.szMountFileW);
+		FS_FixCase(sMountFile.szMountFileW, sMountFile.szMountFileW);
 			
 		//If a directory was found mount that directory...
 		if(sData.bDirectory)
@@ -345,14 +254,14 @@ fs_dword CLFileSystem::MountDirW(fs_cstr16 szOSPath, fs_cstr16 szMount, fs_dword
 			if(FS_CheckFlag(Flags, MOUNT_MOUNT_SUBDIRS))
 			{
 				wcsncat(sMountFile.szMountFileW, L"/", FS_min<fs_long>(1, FS_MAX_PATH-wcslen(sMountFile.szMountFileW)));
-				nMountCount+=MountDirW(sMountFile.szOSFileW, sMountFile.szMountFileW, Flags);
+				nMountCount+=MountDir(sMountFile.szOSFileW, sMountFile.szMountFileW, Flags);
 			}
 		}
 		else
 		{
 			if(sData.nFileSize.dwHighPart)
 			{
-				FS_ErrPrintW(L"\"%s\" is too large to mount!", ERR_LEVEL_ERROR, sMountFile.szOSFileW);
+				FS_ErrPrint(L"\"%s\" is too large to mount!", ERR_LEVEL_ERROR, sMountFile.szOSFileW);
 				continue;
 			}
 			
@@ -365,95 +274,9 @@ fs_dword CLFileSystem::MountDirW(fs_cstr16 szOSPath, fs_cstr16 szMount, fs_dword
 			if(MountFile(&sMountFile, Flags))
 				nMountCount++;
 			else
-				FS_ErrPrintW(L"Mount Error 11: Could not mount \"%s\".", ERR_LEVEL_ERROR, mountInfo.szOSFileW);
+				FS_ErrPrint(L"Mount Error 11: Could not mount \"%s\".", ERR_LEVEL_ERROR, mountInfo.szOSFileW);
 		}
-	}while(BDIO_FindNextFileW(hFind, &sData));
-	
-	BDIO_FindClose(hFind);
-	
-	return nMountCount;
-}
-
-fs_dword CLFileSystem::MountDirA(fs_cstr8 szOSPath, fs_cstr8 szMount, fs_dword Flags)
-{
-	fs_dword nMountCount=0;
-	fs_bool bRes=0;
-	
-	fs_pathA szSearchPath;
-	_snprintf(szSearchPath, FS_MAX_PATH, "%s\\*", szOSPath);
-	//Recursivley mount all files...
-	BDIO_FIND_DATAA sData;
-	BDIO_FIND hFind=BDIO_FindFirstFileA(szSearchPath, &sData);
-	if(!hFind)
-	{
-		FS_ErrPrintA(
-			"Mount Error 12: Could not mount any files.  \"%s\" may not exist.",
-			ERR_LEVEL_ERROR,
-			szOSPath);
-		return 0;
-	}
-	
-	//Mount the directory, itself...
-	MOUNT_FILE mountInfo;
-	mountInfo.nCmpSize=mountInfo.nOffset=mountInfo.nSize=0;
-	mountInfo.Flags=MOUNT_FILE::MOUNT_FILE_DIRECTORY;
-	mbstowcs(mountInfo.szOSFileW, szOSPath, FS_MAX_PATH);
-	mbstowcs(mountInfo.szMountFileW, szMount, FS_MAX_PATH);
-	//Directories take the same overwrite priority, so overwritten
-	//directories will be used when creating new files.
-	bRes=MountFile(&mountInfo, Flags);
-	if(!bRes)
-	{
-		FS_ErrPrintW(L"Mount Error 13: Could not mount \"%s\".", ERR_LEVEL_ERROR, mountInfo.szOSFileW);
-		BDIO_FindClose(hFind);
-		return nMountCount;
-	}
-	
-	do
-	{
-		//Generate the mounted path and OS path..
-		MOUNT_FILE sMountFile;
-		fs_pathA szOSFileA, szMountFileA;
-		_snprintf(szOSFileA, FS_MAX_PATH, "%s\\%s", szOSPath, sData.szFilename);
-		_snprintf(szMountFileA, FS_MAX_PATH, "%s%s", szMount, sData.szFilename);
-		
-		mbstowcs(sMountFile.szOSFileW, szOSFileA, FS_MAX_PATH);
-		mbstowcs(sMountFile.szMountFileW, szMountFileA, FS_MAX_PATH);
-		FS_FixCaseW(sMountFile.szMountFileW, sMountFile.szMountFileW);
-
-		//If a directory was found mount that directory...
-		if(sData.bDirectory)
-		{
-			//Ignore . and .. directories.
-			if(sData.szFilename[0]=='.')
-				continue;
-				
-			if(FS_CheckFlag(Flags, MOUNT_MOUNT_SUBDIRS))
-			{
-				strncat(szMountFileA, "/", FS_min<fs_long>(1, FS_MAX_PATH-strlen(szMountFileA)));
-				nMountCount+=MountDirA(szOSFileA, szMountFileA, Flags);
-			}
-		}
-		else
-		{
-			if(sData.nFileSize.dwHighPart)
-			{
-				FS_ErrPrintW(L"\"%s\" is too large to mount!", ERR_LEVEL_ERROR, sMountFile.szOSFileW);
-				continue;
-			}
-			
-			sMountFile.nSize=sData.nFileSize.dwLowPart;
-			sMountFile.nCmpSize=sMountFile.nSize;
-			sMountFile.nOffset=0;
-			sMountFile.Flags=0;
-			if(sData.bReadOnly)
-				sMountFile.Flags|=MOUNT_FILE::MOUNT_FILE_READONLY;
-			if(MountFile(&sMountFile, Flags))
-				nMountCount++;
-			else
-				FS_ErrPrintW(L"Mount Error 14: Could not mount \"%s\".", ERR_LEVEL_ERROR, mountInfo.szOSFileW);
-		}
-	}while(BDIO_FindNextFileA(hFind, &sData));
+	}while(BDIO_FindNextFile(hFind, &sData));
 	
 	BDIO_FindClose(hFind);
 	
@@ -464,17 +287,17 @@ fs_dword CLFileSystem::MountDirA(fs_cstr8 szOSPath, fs_cstr8 szMount, fs_dword F
 //system.  If the MOUNT_MOUNT_SUBDIRS flag is specifed
 //then all subdirectories will be mounted as well.
 
-fs_dword CLFileSystem::MountW(fs_cstr16 szOSPathToMount, fs_cstr16 szMountToPathOrg, fs_dword Flags)
+fs_dword CLFileSystem::Mount(fs_cstr szOSPathToMount, fs_cstr szMountToPathOrg, fs_dword Flags)
 {
-	fs_pathW szMountToPath;
-	FS_FixCaseW(szMountToPath, szMountToPathOrg);
+	fs_path szMountToPath;
+	FS_FixCase(szMountToPath, szMountToPathOrg);
 
 	fs_dword nMountCount=0;
-	fs_pathW szMount;
-	fs_pathW szOSPath;
+	fs_path szMount;
+	fs_path szOSPath;
 	
 	//Get the full path to the specified directory...
-	BDIO_GetFullPathNameW(szOSPath, szOSPathToMount);
+	BDIO_GetFullPathName(szOSPath, szOSPathToMount);
 	//Insure that the mounting path does not have a / or \.
 	size_t nLast=wcslen(szOSPath)-1;
 	if(szOSPath[nLast]==L'/' || szOSPath[nLast]==L'\\')
@@ -482,7 +305,7 @@ fs_dword CLFileSystem::MountW(fs_cstr16 szOSPathToMount, fs_cstr16 szMountToPath
 	
 	if(szMountToPath[0]!='/')
 	{
-		FS_ErrPrintW(
+		FS_ErrPrint(
 			L"The path must be mounted at least to the base.  Try mount \"%s\" \"/%s\" instead.",
 			ERR_LEVEL_WARNING,
 			szOSPathToMount,
@@ -497,69 +320,21 @@ fs_dword CLFileSystem::MountW(fs_cstr16 szOSPathToMount, fs_cstr16 szMountToPath
 	else
 		_snwprintf(szMount, FS_MAX_PATH, L"%s", szMountToPath);
 		
-	FS_ErrPrintW(L"Mounting \"%s\" to \"%s\"...", ERR_LEVEL_NOTICE, szOSPath, szMount);
+	FS_ErrPrint(L"Mounting \"%s\" to \"%s\"...", ERR_LEVEL_NOTICE, szOSPath, szMount);
 	
-	return MountDirW(szOSPath, szMount, Flags);
+	return MountDir(szOSPath, szMount, Flags);
 }
 
-fs_dword CLFileSystem::MountA(fs_cstr8 szOSPathToMount, fs_cstr8 szMountToPathOrg,	fs_dword Flags)
-{
-	fs_pathA szMountToPath;
-	FS_FixCaseA(szMountToPath, szMountToPathOrg);
-
-	fs_dword nMountCount=0;
-	fs_pathA szMount;
-	fs_pathA szOSPath;
-	
-	//Get the full path to the specified directory...
-	BDIO_GetFullPathNameA(szOSPath, szOSPathToMount);
-	//Insure that the mountine path does not have a / or \.
-	size_t nLast=strlen(szOSPath)-1;
-	if(szOSPath[nLast]=='/' || szOSPath[nLast]=='\\')
-		szOSPath[nLast]=0;
-	
-	if(szMountToPath[0]!='/')
-	{
-		FS_ErrPrintW(
-			L"The path must be mounted at least to the base.  Try mount \"%s\" \"/%s\" instead.",
-			ERR_LEVEL_WARNING,
-			szOSPathToMount,
-			szMountToPath);
-			
-		return 0;
-	}
-	
-	//Insure that the mount path has a / at the end of it
-	if(szMountToPath[strlen(szMountToPath)-1]!=L'/')
-		_snprintf(szMount, FS_MAX_PATH, "%s/", szMountToPath);
-	else
-		_snprintf(szMount, FS_MAX_PATH, "%s", szMountToPath);
-		
-	fs_pathW szOSPathW, szMountW;
-	mbstowcs(szOSPathW, szOSPath, FS_MAX_PATH);
-	mbstowcs(szMountW, szMount, FS_MAX_PATH);
-	FS_ErrPrintW(L"Mounting \"%s\" to \"%s\"...", ERR_LEVEL_NOTICE, szOSPathW, szMountW);
-	
-	return MountDirA(szOSPath, szMount, Flags);
-}
-
-fs_bool CLFileSystem::ExistsA(fs_cstr8 szFilename)
-{
-	//Case is fixed by GetFileInfoA
-	const MOUNT_FILE* pMountInfo=GetFileInfoA( szFilename , FS_NULL );
-	return pMountInfo!=FS_NULL;
-}
-
-fs_bool CLFileSystem::ExistsW(fs_cstr16 szFilename)
+fs_bool CLFileSystem::Exists(fs_cstr szFilename)
 {
 	//Case is fixed by GetFileInfoW
-	const MOUNT_FILE* pMountInfo=GetFileInfoW( szFilename , FS_NULL );
+	const MOUNT_FILE* pMountInfo=GetFileInfo( szFilename , FS_NULL );
 	return pMountInfo!=FS_NULL;
 }
 
 fs_bool CLFileSystem::UnMountAll()
 {
-	FS_ErrPrintW(L"Clearing partition table...", ERR_LEVEL_NOTICE);
+	FS_ErrPrint(L"Clearing partition table...", ERR_LEVEL_NOTICE);
 	while( FS_NULL != m_PrtTableList )
 	{
 		CPartTable* OldTable = m_PrtTableList;
@@ -568,7 +343,7 @@ fs_bool CLFileSystem::UnMountAll()
 		OldTable->Clear();
 		delete OldTable;
 	}
-	FS_ErrPrintW(L"Unmounting the base...", ERR_LEVEL_NOTICE);
+	FS_ErrPrint(L"Unmounting the base...", ERR_LEVEL_NOTICE);
 	m_bBaseMounted=FS_FALSE;
 	m_szBasePath[0]=0;
 	return FS_TRUE;
@@ -588,13 +363,25 @@ fs_bool CLFileSystem::MountFile(MOUNT_FILE* pFile, fs_dword dwFlags)
 		}
 	}
 	#endif
-	FS_ErrPrintW(L"Mounting \"%s\"", ERR_LEVEL_SUPERDETAIL, pFile->szMountFileW);
+	FS_ErrPrint(L"Mounting \"%s\"", ERR_LEVEL_SUPERDETAIL, pFile->szMountFileW);
 
 	//If the current partition table doesn't exist, or if it is full,
 	//create a new one for this file.
 	if( FS_NULL == m_PrtTableList || m_PrtTableList->IsFull() )
 	{
 		m_PrtTableList = new CPartTable( m_PrtTableList , PART_TABLE_SIZE );
+	}
+
+	if( (dwFlags&MOUNT_FILE_OVERWRITELPKONLY) != 0 )
+	{
+		CPartTable* PartTable = nullptr;
+		if( MOUNT_FILE* MountFile = GetFileInfo( pFile->szMountFileW, &PartTable ) )
+		{
+			if( PartTable )
+			{
+				return FS_NULL != PartTable->MountFile(pFile, dwFlags);
+			}
+		}
 	}
 
 	return FS_NULL != m_PrtTableList ? m_PrtTableList->MountFile(pFile, dwFlags) : false;
@@ -607,7 +394,7 @@ fs_bool CLFileSystem::MountFile(MOUNT_FILE* pFile, fs_dword dwFlags)
 	closed using the file system, but they are accessed
 	(read and written to) using the CLFile class.
 *********************************************************/
-CLFile* CLFileSystem::OpenFileW(fs_cstr16 szFilename, fs_dword Access, fs_dword CreateMode)
+CLFile* CLFileSystem::OpenFile(fs_cstr szFilename, fs_dword Access, fs_dword CreateMode)
 {
 	fs_bool bOpenExisting=FS_TRUE;
 	fs_bool bNew=FS_FALSE;
@@ -615,16 +402,16 @@ CLFile* CLFileSystem::OpenFileW(fs_cstr16 szFilename, fs_dword Access, fs_dword 
 	//Check the flags to make sure they are compatible.
 	if(FS_CheckFlag(Access, LF_ACCESS_WRITE) && FS_CheckFlag(Access, LF_ACCESS_MEMORY))
 	{
-		FS_ErrPrintW(L"OpenFile Error: Cannot open a file with memory access and write access.", ERR_LEVEL_ERROR);
+		FS_ErrPrint(L"OpenFile Error: Cannot open a file with memory access and write access.", ERR_LEVEL_ERROR);
 		return FS_NULL;
 	}
 	//Note that if creating a new file, then we shouldn't end here.
-	const MOUNT_FILE* pMountInfo=GetFileInfoW(szFilename,FS_NULL);
+	const MOUNT_FILE* pMountInfo=GetFileInfo(szFilename,FS_NULL);
 	if(CreateMode==LF_OPEN_EXISTING)
 	{
 		if(!pMountInfo)
 		{
-			FS_ErrPrintW(L"OpenFile Warning: \"%s\" could not be found in the file system.", ERR_LEVEL_WARNING, szFilename);
+			FS_ErrPrint(L"OpenFile Warning: \"%s\" could not be found in the file system.", ERR_LEVEL_WARNING, szFilename);
 			return FS_NULL;
 		}
 		bOpenExisting=FS_TRUE;
@@ -639,7 +426,7 @@ CLFile* CLFileSystem::OpenFileW(fs_cstr16 szFilename, fs_dword Access, fs_dword 
 	{
 		if(pMountInfo)
 		{
-			FS_ErrPrintW(L"OpenFile Error: Cannot create \"%s\", it already exists.", ERR_LEVEL_ERROR, szFilename);
+			FS_ErrPrint(L"OpenFile Error: Cannot create \"%s\", it already exists.", ERR_LEVEL_ERROR, szFilename);
 			return FS_NULL;
 		}
 		bOpenExisting=FS_FALSE;
@@ -660,7 +447,7 @@ CLFile* CLFileSystem::OpenFileW(fs_cstr16 szFilename, fs_dword Access, fs_dword 
 	}
 	else
 	{
-		FS_ErrPrintW(L"OpenFile Error: Invalid creation mode specifed.", ERR_LEVEL_ERROR);
+		FS_ErrPrint(L"OpenFile Error: Invalid creation mode specifed.", ERR_LEVEL_ERROR);
 		return FS_NULL;
 	}
 	
@@ -669,23 +456,23 @@ CLFile* CLFileSystem::OpenFileW(fs_cstr16 szFilename, fs_dword Access, fs_dword 
 	{
 		if(FS_CheckFlag(pMountInfo->Flags, MOUNT_FILE::MOUNT_FILE_DIRECTORY))
 		{
-			FS_ErrPrintW(L"OpenFile Error: \"%s\" is a directory, not a file.", ERR_LEVEL_ERROR, pMountInfo->szMountFileW);
+			FS_ErrPrint(L"OpenFile Error: \"%s\" is a directory, not a file.", ERR_LEVEL_ERROR, pMountInfo->szMountFileW);
 			return FS_NULL;
 		}
 		//If we're trying to create a new file, and the existing file is read
 		//only then we can't.
 		if(FS_CheckFlag(pMountInfo->Flags, MOUNT_FILE::MOUNT_FILE_READONLY) && bNew)
 		{
-			FS_ErrPrintW(L"OpenFile Error: \"%s\" cannot be created, because an existing file is read only.",
+			FS_ErrPrint(L"OpenFile Error: \"%s\" cannot be created, because an existing file is read only.",
 				ERR_LEVEL_ERROR,
 				szFilename);
 		
 			return FS_NULL;
 		}
-		BDIO_FILE bdioFile=BDIO_OpenW(pMountInfo->szOSFileW, bNew?LF_CREATE_ALWAYS:LF_OPEN_EXISTING, Access);
+		BDIO_FILE bdioFile=BDIO_Open(pMountInfo->szOSFileW, bNew?LF_CREATE_ALWAYS:LF_OPEN_EXISTING, Access);
 		if(!bdioFile)
 		{
-			FS_ErrPrintW(L"Could not open the OS file: \"%s\".", ERR_LEVEL_ERROR, pMountInfo->szOSFileW);
+			FS_ErrPrint(L"Could not open the OS file: \"%s\".", ERR_LEVEL_ERROR, pMountInfo->szOSFileW);
 			return FS_NULL;
 		}
 		return OpenExistingFile(pMountInfo, bdioFile, Access, bNew);
@@ -703,14 +490,14 @@ CLFile* CLFileSystem::OpenFileW(fs_cstr16 szFilename, fs_dword Access, fs_dword 
 		//Get the specifie directory for the file,
 		//then find the information about that directory in
 		//the partition table.
-		fs_pathW szDir;
-		FS_GetDirFromPathW(szDir, szFilename);
+		fs_path szDir;
+		FS_GetDirFromPath(szDir, szFilename);
 		//The mount filename will be the same
 		wcsncpy(mountInfo.szMountFileW, szFilename, FS_MAX_PATH);
-		const MOUNT_FILE* pDirInfo=GetFileInfoW(szDir,FS_NULL);
+		const MOUNT_FILE* pDirInfo=GetFileInfo(szDir,FS_NULL);
 		if(!pDirInfo || !FS_CheckFlag(pDirInfo->Flags, MOUNT_FILE::MOUNT_FILE_DIRECTORY))
 		{
-			FS_ErrPrintW(
+			FS_ErrPrint(
 				L"OpenFile Error: Cannot create the specified file, the directory \"%s\" does not exist.",
 				ERR_LEVEL_ERROR,
 				szDir);
@@ -719,9 +506,9 @@ CLFile* CLFileSystem::OpenFileW(fs_cstr16 szFilename, fs_dword Access, fs_dword 
 		}
 		//Get just the filename for the file,
 		//this will be used to create the OS file.
-		fs_pathW szFile;
-		FS_GetFileNameFromPathW(szFile, szFilename);
-		FS_FixCaseW(szFile, szFile);
+		fs_path szFile;
+		FS_GetFileNameFromPath(szFile, szFilename);
+		FS_FixCase(szFile, szFile);
 		//The OS filename is the information from the dir + the filename
 		//Note that the OS separator must be inserted.
 		_snwprintf(mountInfo.szOSFileW, FS_MAX_PATH, L"%s%c%s", pDirInfo->szOSFileW, BDIO_GetOsPathSeparator(), szFile);
@@ -733,164 +520,10 @@ CLFile* CLFileSystem::OpenFileW(fs_cstr16 szFilename, fs_dword Access, fs_dword 
 		mountInfo.nOffset=0;
 		
 		//Create the OS file.
-		BDIO_FILE bdioFile=BDIO_OpenW(mountInfo.szOSFileW, LF_CREATE_NEW, Access);
+		BDIO_FILE bdioFile=BDIO_Open(mountInfo.szOSFileW, LF_CREATE_NEW, Access);
 		if(!bdioFile)
 		{
-			FS_ErrPrintW(
-				L"OpenFile Error: Could not create new file: \"%s\".",
-				ERR_LEVEL_ERROR,
-				mountInfo.szMountFileW);
-				
-			return FS_NULL;
-		}
-		//If the OS file was created, then we can mount the new file
-		//and open the existing file.
-		MountFile(&mountInfo, MOUNT_FILE_OVERWRITE);
-		return OpenExistingFile(&mountInfo, bdioFile, Access, FS_TRUE);
-	}
-}
-
-
-CLFile* CLFileSystem::OpenFileA(fs_cstr8 szFilename, fs_dword Access, fs_dword CreateMode)
-{
-	fs_bool bOpenExisting=FS_TRUE;
-	fs_bool bNew=FS_FALSE;
-	
-	//fs_pathW szFilenameW;
-	//mbstowcs(szFilenameW, szFilename, FS_MAX_PATH);
-	
-	//Check the flags to make sure they are compatible.
-	if(FS_CheckFlag(Access, LF_ACCESS_WRITE) && FS_CheckFlag(Access, LF_ACCESS_MEMORY))
-	{
-		FS_ErrPrintA("OpenFile Error: Cannot open a file with memory access and write access.", ERR_LEVEL_ERROR);
-		return FS_NULL;
-	}
-	//Note that if creating a new file, then we shouldn't end here.
-	const MOUNT_FILE* pMountInfo=GetFileInfoA(szFilename,FS_NULL);
-
-	if(CreateMode==LF_OPEN_EXISTING)
-	{
-		if(!pMountInfo)
-		{
-			FS_ErrPrintA("OpenFile Warning: \"%s\" could not be found in the file system.", ERR_LEVEL_WARNING, szFilename);
-			return FS_NULL;
-		}
-		bOpenExisting=FS_TRUE;
-		bNew=FS_FALSE;
-	}
-	else if(CreateMode==LF_OPEN_ALWAYS)
-	{
-		bOpenExisting=pMountInfo?FS_TRUE:FS_FALSE;
-		bNew=FS_FALSE;
-	}
-	else if(CreateMode==LF_CREATE_NEW)
-	{
-		if(pMountInfo)
-		{
-			FS_ErrPrintA("OpenFile Error: Cannot create \"%s\", it already exists.", ERR_LEVEL_ERROR, szFilename);
-			return FS_NULL;
-		}
-		bOpenExisting=FS_FALSE;
-		bNew=FS_TRUE;
-	}
-	else if(CreateMode==LF_CREATE_ALWAYS)
-	{
-		if(pMountInfo)
-		{
-			bOpenExisting=FS_TRUE;
-			bNew=FS_TRUE;
-		}
-		else
-		{
-			bOpenExisting=FS_FALSE;
-			bNew=FS_TRUE;
-		}
-	}
-	else
-	{
-		FS_ErrPrintA("OpenFile Error: Invalid creation mode specifed.", ERR_LEVEL_ERROR);
-		return FS_NULL;
-	}
-	
-	//If the file is mounted then we are opening an existing file.
-	if(bOpenExisting)
-	{
-		if(FS_CheckFlag(pMountInfo->Flags, MOUNT_FILE::MOUNT_FILE_DIRECTORY))
-		{
-			FS_ErrPrintW(L"OpenFile Error: \"%s\" is a directory, not a file.", ERR_LEVEL_ERROR, pMountInfo->szMountFileW);
-			return FS_NULL;
-		}
-		//If we're trying to create a new file, and the existing file is read
-		//only then we can't.
-		if(FS_CheckFlag(pMountInfo->Flags, MOUNT_FILE::MOUNT_FILE_READONLY) && bNew)
-		{
-			FS_ErrPrintA("OpenFile Error: \"%s\" cannot be created, because an existing file is read only.",
-				ERR_LEVEL_ERROR,
-				szFilename);
-		
-			return FS_NULL;
-		}
-		fs_pathA szOSFileA;
-		wcstombs(szOSFileA, pMountInfo->szOSFileW, FS_MAX_PATH);
-		BDIO_FILE bdioFile=BDIO_OpenA(szOSFileA, bNew?LF_CREATE_ALWAYS:LF_OPEN_EXISTING, Access);
-		if(!bdioFile)
-		{
-			FS_ErrPrintW(L"Could not open the OS file: \"%s\".", ERR_LEVEL_ERROR, pMountInfo->szOSFileW);
-			return FS_NULL;
-		}
-		return OpenExistingFile(pMountInfo, bdioFile, Access, bNew);
-	}
-	else
-	{
-		//Should also check to see if it is likely that the
-		//file exists (because some OSs are not case sensitive
-		//in which case the file may exist, but the path specified
-		//may be a mounted file.
-		
-		//If it is necessary to create a new file, then we need to prepare
-		//the mount info for the new file, as well as create an OS file.
-		MOUNT_FILE mountInfo;
-		//Get the specifie directory for the file,
-		//then find the information about that directory in
-		//the partition table.
-		fs_pathA szDir;
-		FS_GetDirFromPathA(szDir, szFilename);
-		//The mount filename will be the same
-		mbstowcs(mountInfo.szMountFileW, szFilename, FS_MAX_PATH);
-		const MOUNT_FILE* pDirInfo=GetFileInfoA(szDir,FS_NULL);
-		if(!pDirInfo || !FS_CheckFlag(pDirInfo->Flags, MOUNT_FILE::MOUNT_FILE_DIRECTORY))
-		{
-			FS_ErrPrintA(
-				"OpenFile Error: Cannot create the specified file, the directory \"%s\" does not exist.",
-				ERR_LEVEL_ERROR,
-				szDir);
-				
-			return FS_NULL;
-		}
-		//Get just the filename for the file,
-		//this will be used to create the OS file.
-		fs_pathA szFile;
-		fs_pathW szFileW;
-		FS_GetFileNameFromPathA(szFile, szFilename);
-		mbstowcs(szFileW, szFile, FS_MAX_PATH);
-		FS_FixCaseW(szFileW, szFileW);
-		//The OS filename is the information from the dir + the filename
-		//Note that the OS separator must be inserted.
-		_snwprintf(mountInfo.szOSFileW, FS_MAX_PATH, L"%s%c%s", pDirInfo->szOSFileW, BDIO_GetOsPathSeparator(), szFileW);
-		
-		//The initial file information is all zeroes.
-		mountInfo.Flags=0;
-		mountInfo.nCmpSize=0;
-		mountInfo.nSize=0;
-		mountInfo.nOffset=0;
-		
-		//Create the OS file.
-		fs_pathA szOSFileA;
-		wcstombs(szOSFileA, mountInfo.szOSFileW, FS_MAX_PATH);
-		BDIO_FILE bdioFile=BDIO_OpenA(szOSFileA, LF_CREATE_NEW, Access);
-		if(!bdioFile)
-		{
-			FS_ErrPrintW(
+			FS_ErrPrint(
 				L"OpenFile Error: Could not create new file: \"%s\".",
 				ERR_LEVEL_ERROR,
 				mountInfo.szMountFileW);
@@ -910,7 +543,7 @@ CLFile* CLFileSystem::OpenExistingFile(const MOUNT_FILE* pMountInfo, BDIO_FILE F
 	CLFile* pFile=new CLFile;
 	if(!pFile)
 	{
-		FS_ErrPrintW(L"OpenFile Error: Could not allocate memory for file.", ERR_LEVEL_ERROR);
+		FS_ErrPrint(L"OpenFile Error: Could not allocate memory for file.", ERR_LEVEL_ERROR);
 		return FS_NULL;
 	}
 	
@@ -927,7 +560,7 @@ CLFile* CLFileSystem::OpenExistingFile(const MOUNT_FILE* pMountInfo, BDIO_FILE F
 	
 	if(FS_CheckFlag(pMountInfo->Flags, MOUNT_FILE::MOUNT_FILE_READONLY) && bNew)
 	{
-		FS_ErrPrintW(L"OpenFile Error: \"%s\" cannot be created, because an existing file is read only.",
+		FS_ErrPrint(L"OpenFile Error: \"%s\" cannot be created, because an existing file is read only.",
 			ERR_LEVEL_ERROR,
 			pFile->m_szPathW);
 		
@@ -940,13 +573,13 @@ CLFile* CLFileSystem::OpenExistingFile(const MOUNT_FILE* pMountInfo, BDIO_FILE F
 	if(FS_CheckFlag(pFile->m_nAccess, LF_ACCESS_WRITE) 
 		&& FS_CheckFlag(pMountInfo->Flags, MOUNT_FILE::MOUNT_FILE_READONLY))
 	{
-		FS_ErrPrintW(L"OpenFile Error: \"%s\" is read only, cannot open for writing.", ERR_LEVEL_ERROR, pFile->m_szPathW);
+		FS_ErrPrint(L"OpenFile Error: \"%s\" is read only, cannot open for writing.", ERR_LEVEL_ERROR, pFile->m_szPathW);
 		BDIO_Close(pFile->m_BaseFile);
 		delete pFile;
 		return FS_NULL;
 	}
 	
-	FS_ErrPrintW(L"Opening \"%s\"...", ERR_LEVEL_DETAIL, pFile->m_szPathW);
+	FS_ErrPrint(L"Opening \"%s\"...", ERR_LEVEL_DETAIL, pFile->m_szPathW);
 	//If the file is in an archive and is compressed it needs to be opened as a
 	//memory file.
 	if(FS_CheckFlag(pMountInfo->Flags, MOUNT_FILE::MOUNT_FILE_ARCHIVED)
@@ -964,7 +597,7 @@ CLFile* CLFileSystem::OpenExistingFile(const MOUNT_FILE* pMountInfo, BDIO_FILE F
 		pFile->m_pData=static_cast<fs_byte*>(FS_Malloc(pFile->m_nSize, LF_ALLOC_REASON_FILE, "FS", __FILE__, __LINE__));
 		if(!pFile->m_pData)
 		{
-			FS_ErrPrintW(L"OpenFile Error: Could not allocte memory for \"%s\".", ERR_LEVEL_ERROR, pFile->m_szPathW);
+			FS_ErrPrint(L"OpenFile Error: Could not allocte memory for \"%s\".", ERR_LEVEL_ERROR, pFile->m_szPathW);
 			BDIO_Close(pFile->m_BaseFile);
 			delete pFile;
 			return FS_NULL;
@@ -976,7 +609,7 @@ CLFile* CLFileSystem::OpenExistingFile(const MOUNT_FILE* pMountInfo, BDIO_FILE F
 		//Then read either the compress data, or the uncompressed data.
 		if(FS_CheckFlag(pMountInfo->Flags, MOUNT_FILE::MOUNT_FILE_ZLIBCMP))
 		{
-			FS_ErrPrintW(
+			FS_ErrPrint(
 				L"Reading and uncompressing \"%s\"...",
 				ERR_LEVEL_DETAIL,
 				pFile->m_szPathW);
@@ -984,7 +617,7 @@ CLFile* CLFileSystem::OpenExistingFile(const MOUNT_FILE* pMountInfo, BDIO_FILE F
 		}
 		else
 		{
-			FS_ErrPrintW(
+			FS_ErrPrint(
 				L"Reading \"%s\"...",
 				ERR_LEVEL_DETAIL,
 				pFile->m_szPathW);
@@ -993,7 +626,7 @@ CLFile* CLFileSystem::OpenExistingFile(const MOUNT_FILE* pMountInfo, BDIO_FILE F
 		
 		if(nRead!=pFile->m_nSize)
 		{
-			FS_ErrPrintW(
+			FS_ErrPrint(
 				L"OpenFile Warning: Only read %d out of %d bytes in \"%s\".", 
 				ERR_LEVEL_WARNING, 
 				nRead, 
@@ -1025,7 +658,7 @@ fs_bool CLFileSystem::CloseFile(CLFile* pFile)
 	
 	if(!pFile)
 		return FS_FALSE;
-	FS_ErrPrintW(L"Closing \"%s\"...", ERR_LEVEL_DETAIL, pFile->m_szPathW);
+	FS_ErrPrint(L"Closing \"%s\"...", ERR_LEVEL_DETAIL, pFile->m_szPathW);
 	if(pFile->m_BaseFile)
 	{
 		nSize=BDIO_GetSize(pFile->m_BaseFile);
@@ -1037,10 +670,10 @@ fs_bool CLFileSystem::CloseFile(CLFile* pFile)
 	if(FS_CheckFlag(pFile->m_nAccess, LF_ACCESS_WRITE))
 	{
 		CPartTable* OwnerTable = FS_NULL;
-		const MOUNT_FILE* pMountInfo=GetFileInfoW(pFile->m_szPathW,&OwnerTable);
+		const MOUNT_FILE* pMountInfo=GetFileInfo(pFile->m_szPathW,&OwnerTable);
 		if(!pMountInfo)
 		{
-			FS_ErrPrintW(L"CloseFile Error: Could not update partition table.", ERR_LEVEL_ERROR);
+			FS_ErrPrint(L"CloseFile Error: Could not update partition table.", ERR_LEVEL_ERROR);
 		}
 		else
 		{
@@ -1054,19 +687,11 @@ fs_bool CLFileSystem::CloseFile(CLFile* pFile)
 	return FS_TRUE;
 }
 
-void CLFileSystem::EnumerateFilesOfTypeA( fs_cstr8 Ext , FS_ENUMERATE_FUNCA EnumerateFunc , void* Data )
+void CLFileSystem::EnumerateFilesOfType( fs_cstr Ext , FS_ENUMERATE_FUNC EnumerateFunc , void* Data )
 {
 	for( CPartTable* Table = m_PrtTableList; FS_NULL != Table; Table = Table->GetNext() )
 	{
-		Table->EnumerateFilesOfTypeA( Ext , EnumerateFunc , Data );
-	}
-}
-
-void CLFileSystem::EnumerateFilesOfTypeW( fs_cstr16 Ext , FS_ENUMERATE_FUNCW EnumerateFunc , void* Data )
-{
-	for( CPartTable* Table = m_PrtTableList; FS_NULL != Table; Table = Table->GetNext() )
-	{
-		Table->EnumerateFilesOfTypeW( Ext , EnumerateFunc , Data );
+		Table->EnumerateFilesOfType( Ext , EnumerateFunc , Data );
 	}
 }
 
@@ -1127,7 +752,7 @@ fs_bool CLFileSystem::CPartTable::IsFull()const
 //this is CASE SENSITIVE so /base1/Tex.tga and /base1/tex.tga are not
 //the same file.
 
-CLFileSystem::MOUNT_FILE* CLFileSystem::CPartTable::FindFile(fs_cstr16 szFile)
+CLFileSystem::MOUNT_FILE* CLFileSystem::CPartTable::FindFile(fs_cstr szFile)
 {
 	//To find a file just get the hash value for the specified filename
 	//and check to see if a file is at that hash entry, not that
@@ -1204,25 +829,25 @@ fs_bool CLFileSystem::CPartTable::MountFile(CLFileSystem::MOUNT_FILE* pFile, fs_
 				{
 					if(FS_CheckFlag(pItem->Flags, MOUNT_FILE::MOUNT_FILE_ARCHIVED))
 					{
-						FS_ErrPrintW(L"Copying %s over old archive file.", ERR_LEVEL_DETAIL, pFile->szMountFileW);
+						FS_ErrPrint(L"Copying %s over old archive file.", ERR_LEVEL_DETAIL, pFile->szMountFileW);
 						memcpy(pItem, pFile, sizeof(MOUNT_FILE));
 						return FS_TRUE;
 					}
 					else
 					{
-						FS_ErrPrintW(L"Cannot mount %s.  A file with the same name has already been mounted.", ERR_LEVEL_DETAIL, pFile->szMountFileW);
+						FS_ErrPrint(L"Cannot mount %s.  A file with the same name has already been mounted.", ERR_LEVEL_DETAIL, pFile->szMountFileW);
 						return FS_FALSE;
 					}	
 				}
 				else if(FS_CheckFlag(Flags, MOUNT_FILE_OVERWRITE))
 				{
-					FS_ErrPrintW(L"Copying %s over old file.", ERR_LEVEL_DETAIL, pFile->szMountFileW);
+					FS_ErrPrint(L"Copying %s over old file.", ERR_LEVEL_DETAIL, pFile->szMountFileW);
 					memcpy(pItem, pFile, sizeof(MOUNT_FILE));
 					return FS_TRUE;
 				}
 				else
 				{
-					FS_ErrPrintW(L"Cannot mount %s.  A file with the same name has already been mounted.", ERR_LEVEL_DETAIL, pFile->szMountFileW);
+					FS_ErrPrint(L"Cannot mount %s.  A file with the same name has already been mounted.", ERR_LEVEL_DETAIL, pFile->szMountFileW);
 					return FS_FALSE;
 				}
 			}
@@ -1251,7 +876,7 @@ fs_bool CLFileSystem::CPartTable::MountFile(CLFileSystem::MOUNT_FILE* pFile, fs_
 }
 
 
-fs_dword CLFileSystem::CPartTable::GetHashValue1024(fs_cstr16 szString)
+fs_dword CLFileSystem::CPartTable::GetHashValue1024(fs_cstr szString)
 {
 	//This is basically Bob Jenkins' One-At-A-Time-Hash.
 	//http://www.burtleburtle.net/bob/hash/doobs.html
@@ -1278,8 +903,8 @@ void CLFileSystem::CPartTable::PrintMountInfo(FS_PRINT_MOUNT_INFO_TYPE Type)
 	//then print out the information about it.
 	if( PRINT_MOUNT_INFO_FULL == Type )
 	{
-		FS_ErrPrintA("FLAGS  SIZE       PACKED    PATH", ERR_LEVEL_ALWAYS);
-		FS_ErrPrintA("-----  ----       ------    ----", ERR_LEVEL_ALWAYS);
+		FS_ErrPrint(L"FLAGS  SIZE       PACKED    PATH", ERR_LEVEL_ALWAYS);
+		FS_ErrPrint(L"-----  ----       ------    ----", ERR_LEVEL_ALWAYS);
 	}
 	fs_dword nFiles=0;
 	for(fs_dword i=0; i<HASH_SIZE; i++)
@@ -1290,10 +915,10 @@ void CLFileSystem::CPartTable::PrintMountInfo(FS_PRINT_MOUNT_INFO_TYPE Type)
 
 			if( PRINT_MOUNT_INFO_FILENAME ==Type )
 			{
-					fs_pathW szOutput;
+					fs_path szOutput;
 					_snwprintf(szOutput, FS_MAX_PATH, L"%s", pItem->szMountFileW);
 					szOutput[FS_MAX_PATH]=0;
-					FS_ErrPrintW(szOutput, ERR_LEVEL_ALWAYS);
+					FS_ErrPrint(szOutput, ERR_LEVEL_ALWAYS);
 			}
 			else
 			{
@@ -1304,7 +929,7 @@ void CLFileSystem::CPartTable::PrintMountInfo(FS_PRINT_MOUNT_INFO_TYPE Type)
 
 	if( PRINT_MOUNT_INFO_FULL == Type )
 	{
-		FS_ErrPrintA("Totals: %d files", ERR_LEVEL_ALWAYS, nFiles);
+		FS_ErrPrint(L"Totals: %d files", ERR_LEVEL_ALWAYS, nFiles);
 	}
 }
 
@@ -1314,7 +939,7 @@ void CLFileSystem::CPartTable::PrintFileInfo(MOUNT_FILE_EX* pFile)
 	if(pFile->Flags==MOUNT_FILE::MOUNT_FILE_EMPTY)
 		return;
 		
-	fs_char16 szOutput[29+FS_MAX_PATH];
+	fs_char szOutput[29+FS_MAX_PATH];
 	szOutput[5]=' ';
 	
 	//First thing print all the file flags.
@@ -1349,39 +974,19 @@ void CLFileSystem::CPartTable::PrintFileInfo(MOUNT_FILE_EX* pFile)
 	szOutput[27]=' ';
 	_snwprintf(&szOutput[28], FS_MAX_PATH, L"%s", pFile->szMountFileW);
 	szOutput[28+FS_MAX_PATH]=0;
-	FS_ErrPrintW(szOutput, ERR_LEVEL_ALWAYS);
+	FS_ErrPrint(szOutput, ERR_LEVEL_ALWAYS);
 	
 	_snwprintf(szOutput, FS_MAX_PATH+27, L"%4u: %10u           (%s)", pFile->nHashValue, pFile->nOffset, pFile->szOSFileW);
-	FS_ErrPrintW(szOutput, ERR_LEVEL_DETAIL);
+	FS_ErrPrint(szOutput, ERR_LEVEL_DETAIL);
 }
 
-void CLFileSystem::CPartTable::EnumerateFilesOfTypeA( fs_cstr8 _Ext , FS_ENUMERATE_FUNCA EnumerateFunc , void* Data )
-{
-	fs_pathW Ext;
-	mbstowcs(Ext, _Ext, FS_MAX_PATH);
-
-	for(fs_dword HashPos=0; HashPos<HASH_SIZE; HashPos++)
-	{
-		for(MOUNT_FILE_EX* pItem=m_HashList[HashPos]; pItem; pItem=pItem->pNext)
-		{	
-			fs_cstr16 FileExt = &pItem->szMountFileW[pItem->ExtOffset];
-			if( 0 == _wcsicmp( FileExt , Ext ) )
-			{
-				fs_pathA FilenameA;
-				wcstombs( FilenameA , pItem->szMountFileW , FS_MAX_PATH );
-				EnumerateFunc( FilenameA , Data );
-			}
-		}
-	}
-}
-
-void CLFileSystem::CPartTable::EnumerateFilesOfTypeW( fs_cstr16 Ext , FS_ENUMERATE_FUNCW EnumerateFunc , void* Data )
+void CLFileSystem::CPartTable::EnumerateFilesOfType( fs_cstr Ext , FS_ENUMERATE_FUNC EnumerateFunc , void* Data )
 {
 	for(fs_dword HashPos=0; HashPos<HASH_SIZE; HashPos++)
 	{
 		for(MOUNT_FILE_EX* pItem=m_HashList[HashPos]; pItem; pItem=pItem->pNext)
 		{	
-			fs_cstr16 FileExt = &pItem->szMountFileW[pItem->ExtOffset];
+			fs_cstr FileExt = &pItem->szMountFileW[pItem->ExtOffset];
 			if( 0 == _wcsicmp( FileExt , Ext ) )
 			{
 				EnumerateFunc( pItem->szMountFileW , Data );

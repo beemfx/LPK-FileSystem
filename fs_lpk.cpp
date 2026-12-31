@@ -54,16 +54,16 @@ fs_bool CLArchive::GetFileInfo(fs_dword nRef, LPK_FILE_INFO* pInfo)
 	return FS_TRUE;
 }
 
-fs_bool CLArchive::CreateNewW(fs_cstr16 szFilename)
+fs_bool CLArchive::CreateNew(fs_cstr szFilename)
 {
 	Close();
 	
-	m_File=BDIO_OpenW(szFilename, LF_CREATE_ALWAYS, LF_ACCESS_READ|LF_ACCESS_WRITE);
+	m_File=BDIO_Open(szFilename, LF_CREATE_ALWAYS, LF_ACCESS_READ|LF_ACCESS_WRITE);
 	if(!m_File)
 		return FS_FALSE;
 		
 	m_bWriteable=FS_TRUE;
-	m_TempFile=BDIO_OpenTempFileW(LF_CREATE_ALWAYS, LF_ACCESS_READ|LF_ACCESS_WRITE|LF_ACCESS_BDIO_TEMP);
+	m_TempFile=BDIO_OpenTempFile(LF_CREATE_ALWAYS, LF_ACCESS_READ|LF_ACCESS_WRITE|LF_ACCESS_BDIO_TEMP);
 	if(!m_TempFile)
 	{
 		BDIO_Close(m_File);
@@ -82,35 +82,7 @@ fs_bool CLArchive::CreateNewW(fs_cstr16 szFilename)
 	return m_bOpen;
 }
 
-fs_bool CLArchive::CreateNewA(fs_cstr8 szFilename)
-{
-	Close();
-	
-	m_File=BDIO_OpenA(szFilename, LF_CREATE_ALWAYS, LF_ACCESS_READ|LF_ACCESS_WRITE);
-	if(!m_File)
-		return FS_FALSE;
-		
-	m_bWriteable=FS_TRUE;
-	m_TempFile=BDIO_OpenTempFileA(LF_CREATE_ALWAYS, LF_ACCESS_READ|LF_ACCESS_WRITE|LF_ACCESS_BDIO_TEMP);
-	if(!m_TempFile)
-	{
-		BDIO_Close(m_File);
-		m_File=NULL;
-		m_TempFile=NULL;
-		return FS_FALSE;
-	}
-	
-	m_nType=LPK_TYPE;
-	m_nVersion=LPK_VERSION;
-	m_nCount=0;
-	m_nInfoOffset=0;
-	m_pFileList=FS_NULL;
-	m_bOpen=FS_TRUE;
-	m_bHasChanged=FS_TRUE;
-	return m_bOpen;
-}
-
-fs_bool CLArchive::OpenW(fs_cstr16 szFilename, fs_dword Flags)
+fs_bool CLArchive::Open(fs_cstr szFilename, fs_dword Flags)
 {
 	Close();
 	
@@ -122,7 +94,7 @@ fs_bool CLArchive::OpenW(fs_cstr16 szFilename, fs_dword Flags)
 		dwAccess|=LF_ACCESS_WRITE;
 	}
 	
-	m_File=BDIO_OpenW(szFilename, LF_OPEN_ALWAYS, dwAccess);
+	m_File=BDIO_Open(szFilename, LF_OPEN_ALWAYS, dwAccess);
 	if(!m_File)
 	{
 		Close();
@@ -134,7 +106,7 @@ fs_bool CLArchive::OpenW(fs_cstr16 szFilename, fs_dword Flags)
 	//only.
 	if(m_bWriteable)
 	{
-		m_TempFile=BDIO_OpenTempFileW(LF_CREATE_ALWAYS, LF_ACCESS_READ|LF_ACCESS_WRITE|LF_ACCESS_BDIO_TEMP);
+		m_TempFile=BDIO_OpenTempFile(LF_CREATE_ALWAYS, LF_ACCESS_READ|LF_ACCESS_WRITE|LF_ACCESS_BDIO_TEMP);
 		if(!m_TempFile)
 			m_bWriteable=FS_FALSE;
 	}	
@@ -152,38 +124,46 @@ fs_bool CLArchive::OpenW(fs_cstr16 szFilename, fs_dword Flags)
 	return FS_TRUE;
 }
 
-fs_bool CLArchive::OpenA(fs_cstr8 szFilename, fs_dword Flags)
+fs_bool CLArchive::Open( const void* pData , fs_dword DataSize , fs_dword Flags /* = 0 */ )
 {
 	Close();
-	
+
 	fs_dword dwAccess=LF_ACCESS_READ;
-	
+
 	if(FS_CheckFlag(Flags, LPK_OPEN_ENABLEWRITE))
 	{
 		m_bWriteable=FS_TRUE;
 		dwAccess|=LF_ACCESS_WRITE;
 	}
-	
-	m_File=BDIO_OpenA(szFilename, LF_OPEN_ALWAYS, dwAccess);
+
+	m_File=BDIO_OpenTempFile(LF_CREATE_ALWAYS, dwAccess|LF_ACCESS_WRITE);
 	if(!m_File)
 	{
 		Close();
 		return FS_FALSE;
 	}
-	
+
+	fs_bool bWritten = BDIO_Write( m_File , DataSize , pData ) == DataSize;
+	if( !bWritten )
+	{
+		Close();
+		return FS_FALSE;
+	}
+	BDIO_Seek( m_File , 0 , LF_SEEK_TYPE::LF_SEEK_BEGIN );
+
 	//If the archive is going to be writable then we open a temp file.
 	//if a temp file can't be openened then the archive is set to read
 	//only.
 	if(m_bWriteable)
 	{
-		m_TempFile=BDIO_OpenTempFileA(LF_CREATE_ALWAYS, LF_ACCESS_READ|LF_ACCESS_WRITE|LF_ACCESS_BDIO_TEMP);
+		m_TempFile=BDIO_OpenTempFile(LF_CREATE_ALWAYS, LF_ACCESS_READ|LF_ACCESS_WRITE|LF_ACCESS_BDIO_TEMP);
 		if(!m_TempFile)
 			m_bWriteable=FS_FALSE;
 	}	
 	else
 		m_TempFile=FS_NULL;
 
-		
+
 	if(!ReadArcInfo())
 	{
 		Close();
@@ -193,7 +173,8 @@ fs_bool CLArchive::OpenA(fs_cstr8 szFilename, fs_dword Flags)
 	m_bOpen=FS_TRUE;
 	return FS_TRUE;
 }
-fs_dword CLArchive::DoAddFile(BDIO_FILE fin, fs_cstr16 szNameInArc, fs_dword Flags)
+
+fs_dword CLArchive::DoAddFile(BDIO_FILE fin, fs_cstr szNameInArc, fs_dword Flags)
 {	
 	LPK_FILE_INFO_EX Entry;
 	Entry.nSize=BDIO_GetSize(fin);
@@ -262,39 +243,16 @@ fs_dword CLArchive::DoAddFile(BDIO_FILE fin, fs_cstr16 szNameInArc, fs_dword Fla
 	
 }
 
-fs_dword CLArchive::AddFileW(fs_cstr16 szFilename, fs_cstr16 szNameInArc, fs_dword Flags)
+fs_dword CLArchive::AddFile(fs_cstr szFilename, fs_cstr szNameInArc, fs_dword Flags)
 {
 	if(!m_bOpen || !m_bWriteable)
 		return 0;
 		
-	BDIO_FILE fin=BDIO_OpenW(szFilename, LF_OPEN_EXISTING, LF_ACCESS_READ);
+	BDIO_FILE fin=BDIO_Open(szFilename, LF_OPEN_EXISTING, LF_ACCESS_READ);
 	if(!fin)
 		return 0;
 	
-	fs_pathW sFinalName;
-	FS_FixCaseW(sFinalName, szNameInArc);
-
-	fs_dword nSize=DoAddFile(fin, sFinalName, Flags);
-	BDIO_Close(fin);
-	return nSize;	
-}
-
-fs_dword CLArchive::AddFileA(fs_cstr8 szFilename, fs_cstr8 szNameInArc, fs_dword Flags)
-{
-	if(!m_bOpen || !m_bWriteable)
-		return 0;
-		
-	BDIO_FILE fin=BDIO_OpenA(szFilename, LF_OPEN_EXISTING, LF_ACCESS_READ);
-	if(!fin)
-		return 0;
-		
-	fs_pathW szWideName;
-	mbstowcs(szWideName, szNameInArc, FS_MAX_PATH);
-
-	fs_pathW sFinalName;
-	FS_FixCaseW(sFinalName, szWideName);
-	
-	fs_dword nSize=DoAddFile(fin, sFinalName, Flags);
+	fs_dword nSize=DoAddFile(fin, szNameInArc, Flags);
 	BDIO_Close(fin);
 	return nSize;	
 }
@@ -414,19 +372,19 @@ void CLArchive::Close()
 	m_bHasChanged=FS_FALSE;
 }
 
-fs_dword CLArchive::GetFileRef(const fs_pathW szName)
+fs_dword CLArchive::GetFileRef(const fs_path szName)
 {
 	for(fs_dword i=0; i<this->m_nCount; i++)
 	{
-		if(wcscmp(szName, m_pFileList[i].szFilename)==0)
+		if(wcsicmp(szName, m_pFileList[i].szFilename)==0)
 			return i;
 	}
 	return 0xFFFFFFFF;
 }
-fs_byte* CLArchive::ExtractFile(fs_byte* pOut, fs_dword nRef)
+fs_bool CLArchive::ExtractFile( fs_dword nRef , void* pOut , fs_dword OutSize )
 {	
 	if(nRef>=m_nCount)
-		return FS_NULL;
+		return FS_FALSE;
 		
 	BDIO_FILE fin=FS_NULL;
 	if(m_pFileList[nRef].nInternalPosition==LPK_FILE_POS_TEMP)
@@ -435,21 +393,21 @@ fs_byte* CLArchive::ExtractFile(fs_byte* pOut, fs_dword nRef)
 		fin=m_File;
 		
 	BDIO_Seek(fin, m_pFileList[nRef].nOffset, LF_SEEK_BEGIN);
+
+	if( OutSize == m_pFileList[nRef].nSize )
+	{
+		fs_dword nRead=0;
+		if(m_pFileList[nRef].nType==LPK_FILE_TYPE_ZLIBCMP)
+		{
+			nRead=BDIO_ReadCompressed(fin, m_pFileList[nRef].nSize, pOut);
+		}
+		else
+		{
+			nRead=BDIO_Read(fin, m_pFileList[nRef].nSize, pOut);
+		}
 	
-	fs_dword nRead=0;
-	if(m_pFileList[nRef].nType==LPK_FILE_TYPE_ZLIBCMP)
-	{
-		nRead=BDIO_ReadCompressed(fin, m_pFileList[nRef].nSize, pOut);
+		return nRead == m_pFileList[nRef].nSize && nRead == OutSize ? FS_TRUE : FS_FALSE;
 	}
-	else
-	{
-		nRead=BDIO_Read(fin, m_pFileList[nRef].nSize, pOut);
-	}
-	
-	if(nRead!=m_pFileList[nRef].nSize)
-	{
-		//An error occured while reading.
-		__debugbreak();
-	}
-	return pOut;
+
+	return FS_FALSE;
 }

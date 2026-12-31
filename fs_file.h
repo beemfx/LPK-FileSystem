@@ -16,7 +16,7 @@ private:
 	fs_dword m_nAccess;
 	fs_dword m_nSize;
 	fs_dword m_nFilePointer;
-	fs_pathW m_szPathW;
+	fs_path m_szPathW;
 	fs_byte* m_pData;
 	BDIO_FILE m_BaseFile;
 	fs_dword m_nBaseFileBegin; //Where the CLFile starts in the base file (0 if the file is being accessed directly from the disk).

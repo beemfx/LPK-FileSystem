@@ -18,28 +18,14 @@ class FS_SYS2_EXPORTS CLFileSystem: public IFsMemObj
 public:
 	CLFileSystem();
 	~CLFileSystem();
-	fs_dword MountBaseA(fs_cstr8 szOSPath);
-	fs_dword MountBaseW(fs_cstr16 szOSPath);
-	
-	fs_dword MountA(fs_cstr8 szOSPath, fs_cstr8 szMountPath, fs_dword Flags);
-	fs_dword MountW(fs_cstr16 szOSPath, fs_cstr16 szMountPath, fs_dword Flags);
-	
-	fs_dword MountLPKA(fs_cstr8 szMountedFile, fs_dword Flags);
-	fs_dword MountLPKW(fs_cstr16 szMountedFile, fs_dword Flags);
-	
+	fs_dword MountBase(fs_cstr szOSPath);
+	fs_dword Mount(fs_cstr szOSPath, fs_cstr szMountPath, fs_dword Flags);
+	fs_dword MountLPK(fs_cstr szMountedFile, fs_dword Flags);
 	fs_bool UnMountAll();
-	
-	fs_bool ExistsA(fs_cstr8 szFilename);
-	fs_bool ExistsW(fs_cstr16 szFilename);
-	
-	CLFile* OpenFileA(fs_cstr8 szFilename, fs_dword Access, fs_dword CreateMode);
-	CLFile* OpenFileW(fs_cstr16 szFilename, fs_dword Access, fs_dword CreateMode);
-	
+	fs_bool Exists(fs_cstr szFilename);
+	CLFile* OpenFile(fs_cstr szFilename, fs_dword Access, fs_dword CreateMode);
 	fs_bool CloseFile(CLFile* pFile);
-
-	void EnumerateFilesOfTypeA( fs_cstr8 Ext , FS_ENUMERATE_FUNCA EnumerateFunc , void* Data );
-	void EnumerateFilesOfTypeW( fs_cstr16 Ext , FS_ENUMERATE_FUNCW EnumerateFunc , void* Data );
-	
+	void EnumerateFilesOfType( fs_cstr Ext , FS_ENUMERATE_FUNC EnumerateFunc , void* Data );
 	void PrintMountInfo(FS_PRINT_MOUNT_INFO_TYPE Type);
 
 private:
@@ -47,8 +33,8 @@ private:
 	//Data containing information about a mounted file:
 	struct MOUNT_FILE
 	{
-		fs_pathW szMountFileW;
-		fs_pathW szOSFileW;
+		fs_path szMountFileW;
+		fs_path szOSFileW;
 		fs_dword ExtOffset;
 		fs_dword Flags;
 		fs_dword nSize;
@@ -103,28 +89,25 @@ private:
 		//the highest priority.
 		fs_bool MountFile(MOUNT_FILE* pFile, fs_dword Flags);
 		
-		CLFileSystem::MOUNT_FILE* FindFile(fs_cstr16 szFile);
+		CLFileSystem::MOUNT_FILE* FindFile(fs_cstr szFile);
 		
 		void PrintMountInfo(FS_PRINT_MOUNT_INFO_TYPE Type);
 		static void PrintFileInfo(MOUNT_FILE_EX* pFile);
 
-		void EnumerateFilesOfTypeA( fs_cstr8 Ext , FS_ENUMERATE_FUNCA EnumerateFunc , void* Data );
-		void EnumerateFilesOfTypeW( fs_cstr16 Ext , FS_ENUMERATE_FUNCW EnumerateFunc , void* Data );
+		void EnumerateFilesOfType( fs_cstr Ext , FS_ENUMERATE_FUNC EnumerateFunc , void* Data );
 	private:
-		static fs_dword GetHashValue1024(fs_cstr16 szString);
+		static fs_dword GetHashValue1024(fs_cstr szString);
 	};	
 	
 private:
 	CPartTable* m_PrtTableList;
 	fs_bool m_bBaseMounted;
-	fs_pathW m_szBasePath;
+	fs_path m_szBasePath;
 	
-	fs_dword MountDirW(fs_cstr16 szOSPath, fs_cstr16 szMountPath, fs_dword Flags);
-	fs_dword MountDirA(fs_cstr8 szOSPath, fs_cstr8 szMountPath, fs_dword Flags);
+	fs_dword MountDir(fs_cstr szOSPath, fs_cstr szMountPath, fs_dword Flags);
 	fs_bool MountFile(MOUNT_FILE* pFile, fs_dword Flags);
 	
-	MOUNT_FILE* GetFileInfoW( fs_cstr16 szMountPath , CPartTable** OwnerTable );
-	MOUNT_FILE* GetFileInfoA( fs_cstr8 szMountPath , CPartTable** OwnerTable );
+	MOUNT_FILE* GetFileInfo( fs_cstr szMountPath , CPartTable** OwnerTable );
 	
 	CLFile* OpenExistingFile(const MOUNT_FILE* pMountInfo, BDIO_FILE File, fs_dword Access, fs_bool bNew);
 };
